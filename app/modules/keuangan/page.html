@@ -1,0 +1,300 @@
+{% extends "core/base.html" %}
+{% set gagal = etl_errors|default([])|map(attribute="table")|list %}
+{% set rvp_gagal = "rvp_klaim_bpjs" in gagal %}
+{% set ajuan_gagal = "pengajuan_biaya" in gagal %}
+{% set module = "keuangan" %}
+{% set qs = "dari=" ~ dari ~ "&sampai=" ~ sampai %}
+{% set filters = qs %}
+{% set active = tab %}
+{% set items = [
+  ('poli', 'Tagihan per poli', 'clinic', poli_rows|length, 1, 'Layanan'),
+  ('diagnosa', 'Tagihan per diagnosis', 'doctor', diag_rows|length, 3, ''),
+  ('carabayar', 'Cara bayar', 'keuangan', pj_rows|length, 2, ''),
+  ('rvp', 'Klaim BPJS', 'pemantauan', "-" if rvp_gagal else rvp.jml_klaim, 4, ''),
+  ('anggaran', 'Anggaran', 'wallet', "-" if ajuan_gagal else anggaran.dept_rows|length, 5, 'Administrasi'),
+  ('jurnal', 'Jurnal dan kasir', 'log', jurnal.jml_selisih, 6, '')
+] if siap else [] %}
+
+{% block title %}{{ active_name }} | {{ nama_modul }}{% endblock %}
+{% block content %}
+{% from "core/ranking.html" import peringkat %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="module-title">{{ nama_modul }}{% if nama_modul != active_name %} <span class="muted">/</span> {{ active_name }}{% endif %}</h1>
+    {% if siap %}
+    <div class="muted" style="font-size:12px">
+      Periode <span class="mono">{{ dari }}</span> s/d <span class="mono">{{ sampai }}</span>
+      <span class="mx-1">|</span> Data ditarik <span class="mono">{{ diperbarui }}</span>
+    </div>
+    {% endif %}
+  </div>
+  {% if siap %}
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="export/csv?tab={{ tab }}&dari={{ dari }}&sampai={{ sampai }}">Unduh CSV</a>
+    <a class="btn btn-sm btn-primary" href="export/laporan?dari={{ dari }}&sampai={{ sampai }}">Cetak laporan</a>
+  </div>
+  {% endif %}
+</div>
+
+<form class="panel p-2 mb-3" method="get">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-3">
+      <label class="form-label mb-1 muted" style="font-size:12px">Dari</label>
+      <input class="form-control form-control-sm mono" type="date" name="dari" value="{{ dari }}" aria-label="Dari">
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label mb-1 muted" style="font-size:12px">Sampai</label>
+      <input class="form-control form-control-sm mono" type="date" name="sampai" value="{{ sampai }}" aria-label="Sampai">
+    </div>
+    <div class="col-md-2">
+      <button class="btn btn-sm btn-primary w-100">Terapkan periode</button>
+    </div>
+  </div>
+</form>
+
+{% if not siap %}
+<div class="panel panel-body muted">Data keuangan belum ditarik. Jalankan layanan ETL agar <code>data/integrasi/</code> atau <code>data/keuangan/</code> tersedia.</div>
+{% else %}
+
+{% if etl_errors %}
+<div class="panel panel-body mb-3" style="border-color:#d8b065;background:#fffaf0;font-size:12.5px">
+  <strong class="txt-warn">Pembaruan data gagal untuk</strong>
+  {% for e in etl_errors %}<span class="mono ms-2">{{ {"rvp_klaim_bpjs":"klaim BPJS", "pengajuan_biaya":"pengajuan biaya"}.get(e.table, e.table|replace("_"," ")) }}</span>{% if not loop.last %},{% endif %}{% endfor %}
+  <span class="muted ms-2">Periksa kembali setelah pembaruan berikutnya.</span>
+</div>
+{% endif %}
+
+
+
+
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total billing tercatat</div>
+    <div class="kpi-val">Rp {{ "{:,.0f}".format(kpi.total_billing).replace(",", ".") }}</div>
+    <div class="kpi-sub">Belum billing: <span class="{% if kpi.total_belum_billing > 0 %}txt-danger{% endif %}">{{ kpi.total_belum_billing }}</span></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">RVP klaim BPJS (% bayar)</div>
+    <div class="kpi-val {% if rvp.jml_klaim > 0 and rvp.total_selisih < 0 %}txt-danger{% endif %}">{% if rvp.jml_klaim > 0 %}{{ rvp.persen_bayar_rs }}%{% else %}-{% endif %}</div>
+    <div class="kpi-sub">{% if rvp_gagal %}Belum tersedia{% else %}{{ rvp.jml_rugi }} klaim di bawah tarif RS{% endif %}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Pengeluaran harian</div>
+    <div class="kpi-val">Rp {{ "{:,.0f}".format(anggaran.total_keluar).replace(",", ".") }}</div>
+    <div class="kpi-sub">{% if ajuan_gagal %}Ajuan belum tersedia{% else %}Ajuan Rp {{ "{:,.0f}".format(anggaran.total_ajuan).replace(",", ".") }}{% endif %}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Jurnal tidak seimbang</div>
+    <div class="kpi-val {% if jurnal.jml_selisih > 0 %}txt-danger{% else %}txt-ok{% endif %}">{{ jurnal.jml_selisih }}</div>
+    <div class="kpi-sub">Dari {{ jurnal.jml_jurnal }} jurnal periode ini</div>
+  </div>
+</div>
+
+{% if tab == "poli" %}
+{{ peringkat(poli_rows, 'nm_poli', 'billing', 'Nilai tagihan per poliklinik', 'Rp ') }}
+<div class="panel">
+  <div class="panel-head"><h2 class="panel-title">Kinerja billing per poliklinik</h2></div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead><tr><th>Poliklinik</th><th class="num">Kunjungan</th><th class="num">Batal</th><th class="num">Belum billing</th><th class="num">Total billing</th><th class="num">Rata/pasien</th></tr></thead>
+      <tbody>
+        {% for p in poli_rows %}
+        <tr>
+          <td style="font-weight:500">{{ p.nm_poli }}</td>
+          <td class="num">{{ p.kunjungan }}</td>
+          <td class="num {% if p.batal_pct >= 15 %}txt-danger{% endif %}">{{ p.batal }} ({{ p.batal_pct }}%)</td>
+          <td class="num {% if p.belum_billing > 0 %}txt-warn fw-semibold{% endif %}">{{ p.belum_billing }}</td>
+          <td class="num mono">{{ "{:,.0f}".format(p.billing).replace(",", ".") }}</td>
+          <td class="num mono muted">{{ "{:,.0f}".format(p.rata_biaya).replace(",", ".") }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center muted py-4">Tidak ada data poliklinik pada periode ini.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab == "carabayar" %}
+{{ peringkat(pj_rows, 'cara_bayar', 'kunjungan', 'Kunjungan menurut cara bayar') }}
+<div class="panel">
+  <div class="panel-head"><h2 class="panel-title">Porsi kunjungan dan billing per cara bayar</h2></div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead><tr><th>Cara bayar</th><th class="num">Kunjungan</th><th class="num">Porsi kunjungan</th><th class="num">Total billing</th><th class="num">Porsi billing</th></tr></thead>
+      <tbody>
+        {% for pj in pj_rows %}
+        <tr>
+          <td style="font-weight:500">{{ pj.cara_bayar }}</td>
+          <td class="num">{{ pj.kunjungan }}</td>
+          <td class="num muted">{{ pj.porsi_kunjungan }}%</td>
+          <td class="num mono">{{ "{:,.0f}".format(pj.billing).replace(",", ".") }}</td>
+          <td class="num muted">{{ pj.porsi_billing }}%</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center muted py-4">Tidak ada data cara bayar pada periode ini.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab == "diagnosa" %}
+{{ peringkat(diag_rows, 'nm_penyakit', 'kasus', 'Jumlah kasus per diagnosis') }}
+<div class="panel">
+  <div class="panel-head"><h2 class="panel-title">15 diagnosa utama terbanyak vs nilai transaksi</h2></div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead><tr><th>Kode</th><th>Diagnosa</th><th class="num">Kasus</th><th class="num">Total billing</th><th class="num">Rata/kasus</th></tr></thead>
+      <tbody>
+        {% for d in diag_rows %}
+        <tr>
+          <td class="mono muted">{{ d.kd_penyakit }}</td>
+          <td>{{ d.nm_penyakit }}</td>
+          <td class="num">{{ d.kasus }}</td>
+          <td class="num mono">{{ "{:,.0f}".format(d.billing).replace(",", ".") }}</td>
+          <td class="num mono muted">{{ "{:,.0f}".format(d.rata_biaya).replace(",", ".") }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center muted py-4">Belum ada data diagnosa pada periode ini.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab == "rvp" %}
+<div class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Rekonsiliasi RVP klaim BPJS (tarif RS vs INA-CBG vs dibayar)</h2>
+    <span class="muted" style="font-size:12px">Selisih total {% if rvp_gagal %}Belum tersedia{% else %}Rp {{ "{:,.0f}".format(rvp.total_selisih).replace(",", ".") }}{% endif %}</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead><tr><th>No. rawat</th><th>Tanggal</th><th class="num">Tarif RS</th><th class="num">INA-CBG</th><th class="num">Dibayar</th><th class="num">Selisih</th><th class="num">% bayar</th></tr></thead>
+      <tbody>
+        {% for r in rvp.rows[:80] %}
+        <tr>
+          <td class="mono">{{ r.no_rawat }}</td>
+          <td class="mono muted">{{ r.tgl }}</td>
+          <td class="num mono">{{ "{:,.0f}".format(r.tarif_rs).replace(",", ".") }}</td>
+          <td class="num mono muted">{{ "{:,.0f}".format(r.tarif_inacbg).replace(",", ".") }}</td>
+          <td class="num mono">{{ "{:,.0f}".format(r.dibayar).replace(",", ".") }}</td>
+          <td class="num mono {% if r.selisih < 0 %}txt-danger fw-semibold{% else %}txt-ok{% endif %}">{{ "{:,.0f}".format(r.selisih).replace(",", ".") }}</td>
+          <td class="num">{{ r.persen_bayar }}%</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center muted py-4">{% if rvp_gagal %}Data klaim belum tersedia karena pembaruan gagal.{% elif not ada_keu %}Data <code>data/keuangan/rvp.parquet</code> belum ditarik oleh ETL.{% else %}Tidak ada data RVP klaim BPJS pada periode ini.{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab == "anggaran" %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-head"><h2 class="panel-title">Pengajuan biaya per departemen</h2></div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead><tr><th>Departemen</th><th class="num">Diajukan (Rp)</th><th class="num">Disetujui (Rp)</th></tr></thead>
+          <tbody>
+            {% for a in anggaran.dept_rows %}
+            <tr>
+              <td style="font-weight:500">{{ a.departemen }}</td>
+              <td class="num mono">{{ "{:,.0f}".format(a.diajukan).replace(",", ".") }}</td>
+              <td class="num mono txt-ok">{{ "{:,.0f}".format(a.disetujui).replace(",", ".") }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-center muted py-4">{{ "Pembaruan pengajuan biaya gagal." if ajuan_gagal else "Belum ada data pengajuan biaya." }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-head"><h2 class="panel-title">Realisasi pengeluaran harian per kategori</h2></div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead><tr><th>Kategori</th><th class="num">Total keluar (Rp)</th></tr></thead>
+          <tbody>
+            {% for k in anggaran.kat_rows %}
+            <tr>
+              <td style="font-weight:500">{{ k.kategori }}</td>
+              <td class="num mono">{{ "{:,.0f}".format(k.total).replace(",", ".") }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="2" class="text-center muted py-4">Belum ada data pengeluaran harian.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% elif tab == "jurnal" %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <h2 class="panel-title">Audit jurnal tidak seimbang (debet &ne; kredit)</h2>
+        <span class="muted" style="font-size:12px">{{ jurnal.jml_selisih }} temuan</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead><tr><th>No. jurnal</th><th>Tanggal</th><th>Keterangan</th><th class="num">Debet</th><th class="num">Kredit</th><th class="num">Selisih</th></tr></thead>
+          <tbody>
+            {% for j in jurnal.selisih_rows[:60] %}
+            <tr>
+              <td class="mono">{{ j.no_jurnal }}</td>
+              <td class="mono muted">{{ j.tgl }}</td>
+              <td class="muted">{{ j.keterangan or "-" }}</td>
+              <td class="num mono">{{ "{:,.0f}".format(j.debet).replace(",", ".") }}</td>
+              <td class="num mono">{{ "{:,.0f}".format(j.kredit).replace(",", ".") }}</td>
+              <td class="num mono txt-danger fw-semibold">{{ "{:,.0f}".format(j.selisih).replace(",", ".") }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center muted py-4">{% if not ada_keu %}Data jurnal belum ditarik oleh ETL.{% else %}Semua jurnal seimbang pada periode ini.{% endif %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <h2 class="panel-title">Volume nota kasir harian</h2>
+        <span class="muted" style="font-size:12px">Ralan {{ jurnal.total_nota_jalan }} | Ranap {{ jurnal.total_nota_inap }}</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead><tr><th>Tanggal</th><th class="num">Nota ralan</th><th class="num">Nota ranap</th><th class="num">Total</th></tr></thead>
+          <tbody>
+            {% for n in jurnal.nota_rows[:45] %}
+            <tr>
+              <td class="mono">{{ n.tgl }}</td>
+              <td class="num">{{ n.nota_jalan }}</td>
+              <td class="num">{{ n.nota_inap }}</td>
+              <td class="num fw-semibold">{{ n.total }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center muted py-4">Belum ada data nota harian.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}

@@ -1,0 +1,84 @@
+<style>
+.rxplan{--ink:#172d47;--blue:#3156bf;--teal:#087f78;color:var(--ink);font-size:14px;min-width:0}
+.rxplan .rowx{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rxplan .push{margin-left:auto}
+.rxplan .box,.rxplan dialog{background:white;border:1px solid #dde4ed;border-radius:14px;padding:17px;margin-bottom:14px;box-shadow:0 2px 4px #16335a05}
+.rxplan h2{font-size:16px;margin:0 0 10px;line-height:1.4}
+.rxplan small,.rxplan .sub{font-size:12.5px;color:#596c81;display:block;line-height:1.55}
+.rxplan .tools{margin:16px 0}
+.rxplan button,.rxplan select,.rxplan input:not([type=checkbox]),.rxplan .link{border:1px solid #d4deea;background:white;border-radius:8px;padding:8px 12px;color:var(--ink);max-width:100%;min-height:38px;font:inherit}
+.rxplan input[type=checkbox]{width:17px;height:17px;accent-color:var(--blue);vertical-align:middle;cursor:pointer}
+.rxplan button,.rxplan .link{cursor:pointer;font-weight:550;text-decoration:none}
+.rxplan button:hover,.rxplan .link:hover{border-color:var(--blue);color:var(--blue)}
+.rxplan button:disabled{opacity:.5;cursor:default}
+.rxplan .primary,.rxplan .primary:hover{background:var(--blue);color:white;border-color:var(--blue)}
+.rxplan .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.rxplan .stats b{display:block;font-size:clamp(20px,2vw,30px);font-variant-numeric:tabular-nums;margin-top:5px}
+.rxplan .stats .box{border-top:3px solid var(--tone)}
+.rxplan .plots{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}
+.rxplan .bars{height:102px;display:flex;gap:5px;align-items:end;margin:12px 0 20px;background:repeating-linear-gradient(to top,#e7eef6 0 1px,transparent 1px 33px)}
+.rxplan .bars span{position:relative;flex:1;background:#7694e9;border-radius:4px 4px 0 0;min-width:0}
+.rxplan .bars span:hover,.rxplan .bars span:last-child{background:#3458b8}
+.rxplan .bars i{position:absolute;bottom:-20px;font:normal 11px Inter,sans-serif;color:#65778e;left:50%;transform:translateX(-50%)}
+.rxplan .ring{width:115px;height:115px;border-radius:100%;display:grid;place-items:center}
+.rxplan .ring b{background:white;width:83px;height:83px;display:grid;place-items:center;border-radius:100%;font-size:21px}
+.rxplan .note{background:#fff6df;color:#815011;padding:10px 14px;border-radius:9px;margin:12px 0;font-size:13px}
+.rxplan .badgep{padding:5px 9px;border-radius:8px;font-size:12px;white-space:nowrap;display:inline-block;font-weight:600}
+.rxplan .tablebox{padding:0;overflow:hidden}
+.rxplan table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.rxplan td,.rxplan th{padding:11px;text-align:right;border-bottom:1px solid #ebeff5}
+.rxplan th{white-space:nowrap;background:#f4f7fb;color:#51647c;font-weight:600}
+.rxplan td:nth-child(2),.rxplan th:nth-child(2){text-align:left}
+.rxplan tbody tr:hover{background:#f7faff}
+.rxplan .name{padding:0;border:0;background:none;text-align:left;color:#274b9e;font-weight:600;min-height:0}
+.rxplan dialog{position:fixed;width:min(680px,96vw);max-height:90vh;margin:auto;padding:22px;box-shadow:0 24px 100px #09265030}
+.rxplan dialog::backdrop{background:#0d253c65}
+.rxplan .dock{position:sticky;bottom:10px;z-index:3;background:#173457;color:white;border-radius:12px;padding:12px 16px;box-shadow:0 4px 24px #172d4733}
+.rxplan [hidden]{display:none!important}
+.rxplan .part{padding:12px 0;border-bottom:1px solid #dfe6ee}
+.rxplan .part select{max-width:220px}
+.rxplan .part input[type=number]{width:105px}
+.rxplan .line{width:10px;height:10px;display:inline-block;border-radius:3px;margin-right:7px}
+.rxplan .scroll{overflow:auto}
+@media(max-width:1000px){.rxplan .stats{grid-template-columns:1fr 1fr}.rxplan .plots{grid-template-columns:1fr}.rxplan .box{padding:12px}.rxplan .tablebox{padding:0}}
+</style>
+<section class="rxplan">
+<div class="rowx">
+<div><h1 class="module-title">{{ active_name }}</h1>
+<small>{% if plan %}{{ plan.updated or 'Menunggu pembaruan' }} · 14 hari penuh sebelum hari ini{% else %}Pesanan lokal untuk ditinjau sebelum membuat SP di Khanza{% endif %}</small></div>
+<a class="link push" href="?tab={{ 'draft_po' if plan else 'perencanaan' }}">{{ 'Draft PO' if plan else 'Perencanaan kebutuhan' }} →</a>
+</div>
+{% if plan %}
+{% if plan.warnings %}<details class="note"><summary>Pratinjau · {{ plan.warnings[0] }}</summary>{% for w in plan.warnings[1:] %}<div>{{ w }}</div>{% endfor %}</details>{% endif %}
+{% if plan.rows %}
+<div class="rowx tools">
+<button id="depots">⌖ {{ plan.locations[plan.scope[0]] if plan.scope|length==1 else (plan.scope|length|string + ' lokasi') }} ▾</button>
+<select id="channel" aria-label="Kanal"><option value="jual">Penjualan bebas</option><option value="klinis">Pemakaian klinis</option>{% if plan.gabungan %}<option value="gabungan">Gabungan terverifikasi</option>{% endif %}</select>
+<select id="filter" aria-label="Prioritas"><option value="">Semua prioritas</option><option value="need">Ada usulan</option><option value="0">Risiko habis</option><option value="1">Perlu verifikasi</option><option value="2">Perlu pesan</option><option value="3">Aman</option><option value="4">Tanpa pemakaian</option></select>
+<input type="search" id="input-cari" class="push" aria-label="Cari obat" placeholder="Cari nama atau kode obat">
+</div>
+<div class="stats" id="stats"></div>
+<div class="plots">
+<div class="box"><h2 id="trendtitle">Aktivitas 14 hari</h2><small id="subtitle"></small><div id="trend"></div></div>
+<div class="box"><h2>Prioritas persediaan</h2><div class="rowx" style="gap:22px" id="distribution"></div></div>
+</div>
+<div class="box tablebox">
+<div class="rowx" style="padding:14px 16px"><strong>Daftar Defecta</strong><small id="count"></small><small class="push">Pilih nama obat untuk rincian</small></div>
+<div class="scroll"><table><thead><tr><th></th><th>Obat · Satuan</th><th>Stok</th><th>Rerata/hari</th><th>ROP</th><th>PO valid</th><th>Usulan</th><th>Prioritas</th></tr></thead><tbody id="list"></tbody></table></div>
+<div class="rowx" style="padding:12px 16px"><small id="pages"></small><button class="push" id="prev">←</button><button id="next">→</button></div>
+</div>
+<div class="dock rowx" id="dock" hidden><b id="selected"></b><span class="push" id="sum"></span><button id="basket">Tinjau pilihan →</button></div>
+{% else %}<div class="box">Belum ada data yang bisa dihitung. <a href="?tab=perencanaan">Periksa kembali</a></div>{% endif %}
+{% else %}
+<div id="history" style="margin-top:18px"></div>
+{% if legacy %}<div class="box"><h2>Draft lama · Perlu verifikasi</h2>{% for id,v,k,q,s in legacy %}<p>#{{id}} · {{v}} · {{k}} · {{q}} · {{s}}</p>{% endfor %}</div>{% endif %}
+{% endif %}
+<dialog id="drawer"><div class="rowx"><h2 id="caption"></h2><button id="closepanel" class="push" aria-label="Tutup">✕</button></div><div id="bodyplan"></div></dialog>
+<div role="alert" id="message"></div>
+</section>
+<script>
+(()=>{
+const data={{ plan|tojson }}, groups={{ groups|tojson }};
+{% include "modules/farmasi/pengadaan.js" %}
+})();
+</script>

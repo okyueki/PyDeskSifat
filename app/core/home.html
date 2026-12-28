@@ -1,0 +1,108 @@
+{% extends "core/base.html" %}
+{% block title %}Ringkasan Modul{% endblock %}
+{% block extra_head %}
+<style>
+  .home-summary{background:#163952;color:white;padding:22px 24px;border-radius:14px;margin-bottom:20px}
+  .home-summary h1{font-size:23px;color:white;margin:0 0 6px}
+  .home-summary p{margin:0;color:#d1e5ef;font-size:14px}
+  .mod-tile svg{color:#167b73}
+  .pill-ok {
+    background: var(--ok-bg);
+    color: var(--ok);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+  .pill-warn {
+    background: var(--warn-bg);
+    color: var(--warn);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+  .mod-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(265px,100%), 1fr));
+    gap: 14px;
+  }
+  .mod-tile {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(23, 24, 28, 0.025);
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+    width: 100%;
+  }
+
+  .mod-tile-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink);
+    margin: 0;
+  }
+  .mod-tile-desc {
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.5;
+    margin: 0;
+    flex: 1;
+  }
+  .mod-tile-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-soft);
+    font-size: 12px;
+  }
+  .mod-tile{cursor:default;position:relative}
+  .mod-tile-title a{color:#163952;text-decoration:none;font-size:17px}
+  .mod-tile-title a::after{content:"";position:absolute;inset:0;border-radius:14px}
+  .mod-tile-title a:focus-visible::after{outline:3px solid #08786e}
+  .mod-tile-desc{color:#52647a;font-size:14px}
+  .mod-tile details{position:relative;z-index:1}
+  .mod-tile summary{color:#126e66;cursor:pointer;font-weight:600;font-size:13px;padding:5px 0}
+  .mod-tile ul{padding-left:19px;font-size:13px;color:#45586b;margin:8px 0}
+  .mod-tile li+li{margin-top:6px}
+  .mod-tile:hover,.mod-tile:focus-within{border-color:#8fc8c0;box-shadow:0 4px 16px #1639520d}
+  .mod-tile-foot{color:#126e66}
+  .mod-grid:has(details[open]){align-items:start}
+</style>
+{% endblock %}
+{% block content %}
+{% set lengkap = menu|selectattr("siap")|rejectattr("sebagian")|list|length %}
+{% set sebagian = menu|selectattr("sebagian")|list|length %}
+<section class="home-summary">
+  <h1>Beranda</h1>
+  <p>{{ menu|length }} modul &middot; {{ lengkap }} dengan data tersedia{% if sebagian %} &middot; {{ sebagian }} dengan data sebagian{% endif %}{% if menu|length > lengkap + sebagian %} &middot; {{ menu|length - lengkap - sebagian }} belum ada data{% endif %}</p>
+</section>
+<div class="mod-grid">
+  {% for m in menu %}
+  <article class="mod-tile">
+    <div class="d-flex align-items-center justify-content-between w-100">
+      {{ module_icon(m.name) }}
+      {% if m.sebagian %}<span class="pill-warn">Data sebagian</span>
+      {% elif m.siap %}<span class="pill-ok">Data tersedia</span>
+      {% else %}<span class="pill-warn">Belum ada data</span>{% endif %}
+    </div>
+    <h2 class="mod-tile-title"><a href="{{ m.url }}">{{ m.title }}</a></h2>
+    <p class="mod-tile-desc">{{ m.ringkasan }}</p>
+    <div class="mod-tile-foot">
+      <details>
+        <summary>{{ m.indikator|length }} indikator</summary>
+        <ul>{% for item in m.indikator %}<li>{{ item }}</li>{% endfor %}</ul>
+      </details>
+      <span aria-hidden="true">&rarr;</span>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}

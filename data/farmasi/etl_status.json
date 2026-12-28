@@ -1,0 +1,49 @@
+{
+  "updated": "2026-12-28T05:09:08",
+  "tables": {
+    "stok": {
+      "ok": true,
+      "rows": 2011
+    },
+    "batch": {
+      "ok": true,
+      "rows": 14
+    },
+    "verifikasi_sp": {
+      "ok": true,
+      "rows": 20
+    },
+    "opname": {
+      "ok": true,
+      "rows": 3
+    },
+    "gerak_terakhir": {
+      "ok": true,
+      "rows": 80
+    },
+    "stok_depo": {
+      "ok": true,
+      "rows": 2314
+    },
+    "penerimaan": {
+      "ok": true,
+      "rows": 25
+    },
+    "golongan_obat": {
+      "ok": true,
+      "rows": 2011
+    },
+    "kartu_stok": {
+      "ok": true,
+      "rows": 132
+    },
+    "hpp_pembelian": {
+      "ok": true,
+      "rows": 25
+    },
+    "hpp_stok_bulan": {
+      "ok": true,
+      "rows": 71
+    }
+  }
+}

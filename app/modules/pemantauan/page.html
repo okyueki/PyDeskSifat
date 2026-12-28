@@ -1,0 +1,686 @@
+{% extends "core/base.html" %}
+{% set module = "pemantauan" %}
+{% set base_qs = "dari=" ~ dari ~ "&sampai=" ~ sampai ~ "&kategori=" ~ kategori ~ "&cari=" ~ (cari|urlencode) %}
+{% set filters = base_qs %}
+{% set active = tab %}
+{% set items = [
+  ('ringkasan', 'Ikhtisar', 'chart', none, 1, ''),
+  ('petugas', 'Risiko pengguna', 'sdm', user, 2, ''),
+  ('log', 'Log aktivitas', 'log', detail_total, 5, ''),
+  ('integritas', 'Audit integritas', 'pemantauan', non_pegawai|length, 3, ''),
+  ('perbaikan', 'Tindak lanjut', 'check', tindak_lanjut|length, 4, '')
+] if siap else [] %}
+
+{% block title %}{{ active_name }} | {{ nama_modul }}{% endblock %}
+{% block extra_head %}
+<script defer src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+{% endblock %}
+{% block content %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="module-title">{{ nama_modul }}{% if nama_modul != active_name %} <span class="muted">/</span> {{ active_name }}{% endif %}</h1>
+    {% if siap %}
+    <div class="muted" style="font-size:12px">
+      Periode <span class="mono">{{ dari }}</span> s/d <span class="mono">{{ sampai }}</span>
+      <span class="mx-1">|</span> Data ditarik <span class="mono">{{ diperbarui }}</span>
+      <span class="mx-1">|</span> Model: {{ ringkasan_ml.model }}
+    </div>
+    {% endif %}
+  </div>
+  {% if siap %}
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="export/csv?dari={{ dari }}&sampai={{ sampai }}&kategori={{ kategori }}&cari={{ cari|urlencode }}">Unduh CSV</a>
+    <a class="btn btn-sm btn-primary" href="export/laporan?dari={{ dari }}&sampai={{ sampai }}&kategori={{ kategori }}&cari={{ cari|urlencode }}">Cetak laporan</a>
+  </div>
+  {% endif %}
+</div>
+
+<form class="panel p-2 mb-3" method="get" id="filter-form">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-2">
+      <label class="form-label mb-1 muted" style="font-size:12px">Dari</label>
+      <input class="form-control form-control-sm mono" type="date" name="dari" value="{{ dari }}" aria-label="Dari">
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label mb-1 muted" style="font-size:12px">Sampai</label>
+      <input class="form-control form-control-sm mono" type="date" name="sampai" value="{{ sampai }}" aria-label="Sampai">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label mb-1 muted" style="font-size:12px">Fokus analisa</label>
+      <select class="form-select form-select-sm" name="kategori" aria-label="Fokus analisa">
+        <option value="tidak_tertib" {% if kategori == "tidak_tertib" %}selected{% endif %}>Tidak tertib (di luar shift / libur)</option>
+        <option value="dokter" {% if kategori == "dokter" %}selected{% endif %}>Dokter (luar jam praktik / on-call)</option>
+        <option value="data" {% if kategori == "data" %}selected{% endif %}>Data belum lengkap (jadwal / non-pegawai)</option>
+        <option value="semua" {% if kategori == "semua" %}selected{% endif %}>Semua temuan</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label mb-1 muted" style="font-size:12px">Saring nama atau NIP</label>
+      <input class="form-control form-control-sm" id="input-cari" name="cari" value="{{ cari }}" placeholder="Opsional — tekan / untuk fokus">
+    </div>
+    <div class="col-md-2">
+      <button class="btn btn-sm btn-primary w-100">Terapkan filter</button>
+    </div>
+  </div>
+</form>
+
+{% if not siap %}
+<div class="panel panel-body muted">Data belum tersedia. Jalankan layanan ETL untuk menarik data dari SIMRS.</div>
+{% else %}
+
+{% if etl_errors %}
+<div class="panel panel-body mb-3" style="border-color:#d8b065;background:#fffaf0;font-size:12.5px">
+  <strong class="txt-warn">Sebagian query ETL pemantauan gagal:</strong>
+  {% for e in etl_errors %}<span class="mono ms-2">{{ e.table }}</span>{% if not loop.last %},{% endif %}{% endfor %}
+  <span class="muted ms-2">(periksa log layanan <code>etl</code> / skema tabel Khanza)</span>
+</div>
+{% endif %}
+
+
+
+
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total aktivitas</div>
+    <div class="kpi-val">{{ total }}</div>
+    <div class="kpi-sub">Sesuai filter periode</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Temuan sesuai fokus</div>
+    <div class="kpi-val txt-danger">{{ jumlah }}</div>
+    <div class="kpi-sub">{{ persen_temuan }}% dari total aktivitas</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Risiko tinggi / anomali ML</div>
+    <div class="kpi-val">{{ ringkasan_ml.risiko_tinggi }} <span class="muted" style="font-size:14px;font-weight:400">/ {{ ringkasan_ml.jml_anomali }} anomali</span></div>
+    <div class="kpi-sub">Sedang {{ ringkasan_ml.risiko_sedang }} | Rendah {{ ringkasan_ml.risiko_rendah }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Data belum lengkap</div>
+    <div class="kpi-val txt-warn">{{ jml_data_kurang }}</div>
+    <div class="kpi-sub">Tidak tertib {{ jml_tidak_tertib }} | Dokter {{ jml_dokter_khusus }}</div>
+  </div>
+</div>
+
+{% if tab == "ringkasan" %}
+<div class="row g-3 mb-3">
+  {% for p in pilar_mrmik %}
+  {% set target_tab = "petugas" if p.kode == "kerahasiaan" else ("integritas" if p.kode == "integritas" else "perbaikan") %}
+  <div class="col-md-4">
+    <div class="panel h-100 d-flex flex-column">
+      <div class="panel-body flex-grow-1">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div>
+            <div style="font-weight:600;font-size:14px">{{ p.nama }}</div>
+            <div class="muted" style="font-size:12px">{{ p.subjudul }}</div>
+          </div>
+          <span class="text-nowrap" style="font-size:12px;font-weight:500">
+            {% if p.status == "Risiko Tinggi" %}<span class="status-dot dot-danger"></span><span class="txt-danger">{{ p.status }}</span>
+            {% elif p.status == "Perlu Perhatian" %}<span class="status-dot dot-warn"></span><span class="txt-warn">{{ p.status }}</span>
+            {% else %}<span class="status-dot dot-ok"></span><span class="txt-ok">{{ p.status }}</span>{% endif %}
+          </span>
+        </div>
+        <div class="mb-2">
+          {% for label, nilai in p.metrik %}
+          <div class="d-flex justify-content-between py-1" style="border-bottom:1px solid #edf1f3;font-size:12.5px">
+            <span class="muted">{{ label }}</span>
+            <strong class="num">{{ nilai }}</strong>
+          </div>
+          {% endfor %}
+        </div>
+        <a href="?tab={{ target_tab }}&{{ base_qs }}" style="font-size:12.5px;font-weight:500;color:var(--accent)">Buka rincian</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <h2 class="panel-title">Top 10 petugas paling berisiko</h2>
+        <a href="?tab=petugas&{{ base_qs }}" class="muted" style="font-size:12px">Semua petugas ({{ user }})</a>
+      </div>
+      <div class="panel-body">
+        {% if top_petugas %}
+        <div id="chart-top" style="height:260px"></div>
+        {% else %}
+        <div class="muted text-center py-5">Tidak ada petugas pada kategori dan periode ini.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <h2 class="panel-title">Tren evaluasi bulanan</h2>
+        <span class="muted" style="font-size:12px">Seluruh riwayat parquet</span>
+      </div>
+      <div class="panel-body">
+        {% if tren %}
+        <div id="chart-tren" style="height:260px"></div>
+        {% else %}
+        <div class="muted text-center py-5">Belum ada data riwayat bulanan.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if tren %}
+<div class="panel">
+  <div class="panel-head"><h2 class="panel-title">Ringkasan angka per bulan</h2></div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead>
+        <tr><th>Bulan</th><th class="num">Total</th><th class="num">Tidak tertib</th><th class="num">%</th><th class="num">Data kurang</th><th class="num">Hapus</th><th class="num">Melanggar / aktif</th></tr>
+      </thead>
+      <tbody>
+        {% for b in tren %}
+        <tr>
+          <td class="mono">{{ b.bulan }}</td>
+          <td class="num">{{ b.total }}</td>
+          <td class="num">{{ b.tidak_tertib }}</td>
+          <td class="num">{{ b.persen_tidak_tertib }}%</td>
+          <td class="num">{{ b.data_kurang }} ({{ b.persen_data_kurang }}%)</td>
+          <td class="num">{{ b.hapus }}</td>
+          <td class="num">{{ b.petugas_tidak_tertib }} / {{ b.petugas_aktif }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% elif tab == "petugas" %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-head"><h2 class="panel-title">Peta outlier ML (rasio vs skor anomali)</h2></div>
+      <div class="panel-body">
+        {% if scatter %}
+        <div id="chart-scatter" style="height:250px"></div>
+        {% else %}
+        <div class="muted text-center py-5">Belum ada data outlier untuk ditampilkan.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-head"><h2 class="panel-title">Pola waktu temuan (hari dan jam)</h2></div>
+      <div class="panel-body">
+        {% if heatmap.max > 0 %}
+        <div id="chart-heatmap" style="height:250px"></div>
+        {% else %}
+        <div class="muted text-center py-5">Tidak ada temuan pada periode ini.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Peringkat petugas berdasarkan skor risiko ML</h2>
+    <span class="muted" style="font-size:12px">{{ user }} petugas | Rata-rata skor {{ ringkasan_ml.skor_rata }}</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead>
+        <tr>
+          <th class="num" style="width:40px">#</th>
+          <th>Nama</th>
+          <th>NIP</th>
+          <th class="num">Skor</th>
+          <th>Level</th>
+          <th class="num">Anomali</th>
+          <th class="num">Temuan</th>
+          <th class="num">Rasio</th>
+          <th class="num">Hari</th>
+          <th>Alasan deteksi</th>
+          <th class="num">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rekap %}
+        <tr {% if petugas and petugas == r.nik %}class="row-selected"{% endif %}>
+          <td class="num muted">{{ loop.index }}</td>
+          <td style="font-weight:500">{{ r.nama or "(Non-pegawai)" }}</td>
+          <td class="mono muted">{{ r.nik or "-" }}</td>
+          <td class="num" style="font-weight:600">{{ r.skor_risiko }}</td>
+          <td class="text-nowrap">
+            {% if r.level_risiko == "Tinggi" %}<span class="status-dot dot-danger"></span><span class="txt-danger">Tinggi</span>
+            {% elif r.level_risiko == "Sedang" %}<span class="status-dot dot-warn"></span><span class="txt-warn">Sedang</span>
+            {% else %}<span class="status-dot dot-ok"></span><span class="txt-ok">Rendah</span>{% endif %}
+          </td>
+          <td class="num">{{ r.skor_anomali }}{% if r.is_anomali %} <span class="txt-danger" title="Outlier ML">*</span>{% endif %}</td>
+          <td class="num">{{ r.temuan }}/{{ r.total }}</td>
+          <td class="num">{{ r.persen }}%</td>
+          <td class="num">{{ r.hari }}</td>
+          <td class="muted" style="max-width:260px">{{ r.alasan_ml | join(", ") }}</td>
+          <td class="num text-nowrap">
+            <a class="btn btn-sm btn-outline-secondary py-0 px-2" href="?tab=log&{{ base_qs }}&petugas={{ r.nik|urlencode }}">Log</a>
+            <a class="btn btn-sm btn-outline-primary py-0 px-2" href="?tab=perbaikan&{{ base_qs }}&prefill_nik={{ r.nik|urlencode }}&prefill_nama={{ (r.nama or '(Non-pegawai)')|urlencode }}&prefill_jml={{ r.temuan }}">Catat</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="11" class="text-center muted py-4">Tidak ada petugas pada fokus dan periode ini. Ubah rentang tanggal atau fokus analisa.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab == "integritas" %}
+<div class="panel mb-3">
+  <div class="panel-head">
+    <h2 class="panel-title">Deteksi konflik pemisahan tugas (Segregation of Duties)</h2>
+    <span class="muted" style="font-size:12px">{{ sod_konflik|length }} akun terindikasi merangkap peran sensitif</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead><tr><th>Nama</th><th>NIP</th><th>Peran terdeteksi</th><th>Konflik SoD</th><th>Terakhir</th></tr></thead>
+      <tbody>
+        {% for s in sod_konflik %}
+        <tr>
+          <td style="font-weight:500">{{ s.nama }}</td>
+          <td class="mono muted">{{ s.nik }}</td>
+          <td class="muted">{{ s.peran | join(", ") }}</td>
+          <td class="txt-danger">{{ s.konflik | join("; ") }}</td>
+          <td class="mono muted text-nowrap">{{ s.terakhir }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center muted py-3">Tidak ada konflik pemisahan tugas terdeteksi pada periode ini.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <h2 class="panel-title">Audit tabel kritis (hapus dan ganti)</h2>
+        <span class="muted" style="font-size:12px">{{ tabel_audit|length }} tabel terdampak</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead><tr><th>Nama tabel</th><th>Kategori</th><th class="num">Hapus</th><th class="num">Ganti</th><th class="num">User</th></tr></thead>
+          <tbody>
+            {% for t in tabel_audit[:40] %}
+            <tr>
+              <td class="mono">{{ t.tabel }}</td>
+              <td>{% if t.kritis %}<span class="status-dot dot-danger"></span><span class="txt-danger">Kritis</span>{% else %}<span class="muted">Umum</span>{% endif %}</td>
+              <td class="num {% if t.hapus > 0 and t.kritis %}txt-danger fw-semibold{% endif %}">{{ t.hapus }}</td>
+              <td class="num">{{ t.ganti }}</td>
+              <td class="num">{{ t.jumlah_user }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center muted py-4">Tidak ada aksi hapus atau ganti pada periode ini.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <h2 class="panel-title">Akun non-pegawai aktif</h2>
+        <span class="muted" style="font-size:12px">{{ non_pegawai|length }} akun</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead><tr><th>Akun</th><th class="num">Aktivitas</th><th class="num">Hapus</th><th>Terakhir</th></tr></thead>
+          <tbody>
+            {% for n in non_pegawai[:40] %}
+            <tr>
+              <td class="mono">{{ n.nik }}</td>
+              <td class="num">{{ n.total }}</td>
+              <td class="num {% if n.hapus > 0 %}txt-danger fw-semibold{% endif %}">{{ n.hapus }}</td>
+              <td class="mono muted text-nowrap">{{ n.terakhir }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center muted py-4">Tidak ada akun non-pegawai aktif pada periode ini.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% elif tab == "perbaikan" %}
+<div class="panel mb-3">
+  <div class="panel-head">
+    <h2 class="panel-title">Catat tindakan perbaikan</h2>
+    <span class="muted" style="font-size:12px">Tersimpan lokal di data/pemantauan/tindak_lanjut.db</span>
+  </div>
+  <div class="panel-body">
+    <form method="post" action="tindak-lanjut" class="row g-2">
+      <input type="hidden" name="dari" value="{{ dari }}">
+      <input type="hidden" name="sampai" value="{{ sampai }}">
+      <input type="hidden" name="kategori" value="{{ kategori }}">
+      <input type="hidden" name="cari" value="{{ cari }}">
+      <input type="hidden" name="temuan_awal" value="{{ request.query_params.get('prefill_jml', '0') }}">
+      <div class="col-md-2">
+        <label class="form-label mb-1 muted" style="font-size:12px">NIP / akun</label>
+        <input class="form-control form-control-sm mono" name="nik" value="{{ request.query_params.get('prefill_nik', '') }}" placeholder="Kosong = umum">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label mb-1 muted" style="font-size:12px">Nama</label>
+        <input class="form-control form-control-sm" name="nama" value="{{ request.query_params.get('prefill_nama', '') }}" placeholder="Nama petugas">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label mb-1 muted" style="font-size:12px">Tindakan perbaikan</label>
+        <input class="form-control form-control-sm" name="tindakan" required placeholder="Contoh: cabut hak hapus / pembinaan">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label mb-1 muted" style="font-size:12px">PIC</label>
+        <input class="form-control form-control-sm" name="pic" placeholder="IT / Ka. unit">
+      </div>
+      <div class="col-md-1">
+        <label class="form-label mb-1 muted" style="font-size:12px">Status</label>
+        <select class="form-select form-select-sm" name="status">
+          <option value="Open">Open</option>
+          <option value="Proses">Proses</option>
+          <option value="Closed">Closed</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label mb-1 muted" style="font-size:12px">Tgl selesai</label>
+        <input class="form-control form-control-sm mono" type="date" name="tanggal_selesai">
+      </div>
+      <div class="col-md-10">
+        <input class="form-control form-control-sm" name="catatan" placeholder="Catatan verifikasi atau bukti pendukung (opsional)">
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-sm btn-primary w-100">Simpan perbaikan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Register perbaikan dan verifikasi before/after (14 hari)</h2>
+    <span class="muted" style="font-size:12px">{{ tindak_lanjut|length }} catatan</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead>
+        <tr>
+          <th class="num">#</th>
+          <th>Petugas / akun</th>
+          <th>Tindakan perbaikan</th>
+          <th>PIC</th>
+          <th>Status dan tgl selesai</th>
+          <th class="num">Before</th>
+          <th class="num">After</th>
+          <th>Hasil</th>
+          <th class="num">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tl in tindak_lanjut %}
+        <tr>
+          <td class="num mono muted">{{ tl.id }}</td>
+          <td>
+            <div style="font-weight:500">{{ tl.nama or "(Umum)" }}</div>
+            {% if tl.nik %}<div class="mono muted">{{ tl.nik }}</div>{% endif %}
+          </td>
+          <td>
+            <div>{{ tl.tindakan }}</div>
+            {% if tl.catatan %}<div class="muted" style="font-size:11.5px">{{ tl.catatan }}</div>{% endif %}
+          </td>
+          <td>{{ tl.pic or "-" }}</td>
+          <td>
+            <form method="post" action="tindak-lanjut/{{ tl.id }}/status" class="d-flex flex-wrap gap-1 align-items-center">
+              <input type="hidden" name="dari" value="{{ dari }}">
+              <input type="hidden" name="sampai" value="{{ sampai }}">
+              <input type="hidden" name="kategori" value="{{ kategori }}">
+              <input type="hidden" name="cari" value="{{ cari }}">
+              <input type="hidden" name="catatan" value="{{ tl.catatan }}">
+              <select name="status" class="form-select form-select-sm" style="width:88px">
+                <option value="Open" {% if tl.status == "Open" %}selected{% endif %}>Open</option>
+                <option value="Proses" {% if tl.status == "Proses" %}selected{% endif %}>Proses</option>
+                <option value="Closed" {% if tl.status == "Closed" %}selected{% endif %}>Closed</option>
+              </select>
+              <input type="date" name="tanggal_selesai" value="{{ tl.tanggal_selesai }}" class="form-control form-control-sm mono" style="width:128px">
+              <button class="btn btn-sm btn-outline-secondary py-0 px-2">Simpan</button>
+            </form>
+          </td>
+          <td class="num mono">{{ tl.sebelum if tl.sebelum is not none else "-" }}</td>
+          <td class="num mono">{{ tl.sesudah if tl.sesudah is not none else "-" }}</td>
+          <td class="text-nowrap" style="font-weight:500">
+            {% if tl.efektivitas in ("Membaik", "Nihil (Aman)") %}<span class="txt-ok">{{ tl.efektivitas }}{% if tl.delta_pct is not none %} {{ "%+.1f"|format(tl.delta_pct) }}%{% endif %}</span>
+            {% elif tl.efektivitas == "Meningkat" %}<span class="txt-danger">{{ tl.efektivitas }}{% if tl.delta_pct is not none %} {{ "%+.1f"|format(tl.delta_pct) }}%{% endif %}</span>
+            {% else %}<span class="muted">{{ tl.efektivitas }}</span>{% endif %}
+          </td>
+          <td class="num">
+            <form method="post" action="tindak-lanjut/{{ tl.id }}/hapus" onsubmit="return confirm('Hapus catatan perbaikan ini?')">
+              <input type="hidden" name="dari" value="{{ dari }}">
+              <input type="hidden" name="sampai" value="{{ sampai }}">
+              <input type="hidden" name="kategori" value="{{ kategori }}">
+              <input type="hidden" name="cari" value="{{ cari }}">
+              <button class="btn btn-sm btn-outline-danger py-0 px-2">Hapus</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="text-center muted py-4">Belum ada catatan tindak lanjut. Pilih petugas di tab Petugas &amp; ML lalu klik Catat, atau isi form di atas.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab == "log" %}
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h2 class="panel-title">Detail log aktivitas</h2>
+      {% if petugas %}
+      <div class="muted" style="font-size:12px">
+        Petugas: <strong>{{ petugas_nama }}</strong> (<span class="mono">{{ petugas }}</span>)
+        | <a href="?tab=log&{{ base_qs }}">Tampilkan semua log</a>
+      </div>
+      {% endif %}
+    </div>
+    <span class="muted mono" style="font-size:12px">Hal {{ hal }} / {{ total_hal }} ({{ detail_total }} baris)</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead><tr><th>Waktu</th><th>NIP</th><th>Nama</th><th>Aktivitas</th><th>Tabel</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td class="mono text-nowrap">{{ r.waktu }}</td>
+          <td class="mono muted">{{ r.nik or "-" }}</td>
+          <td>{{ r.nama or "(Non-pegawai)" }}</td>
+          <td>{{ r.aksi }}</td>
+          <td class="mono muted">{{ r.tabel or "-" }}</td>
+          <td class="text-nowrap">
+            {% if r.status in ("Di luar jam shift", "Tidak dijadwalkan") %}<span class="status-dot dot-danger"></span><span class="txt-danger">{{ r.status }}</span>
+            {% elif r.status in ("Dokter (luar jam praktik)", "Dokter (fleksibel/on-call)") %}<span class="status-dot dot-info"></span><span class="txt-info">{{ r.status }}</span>
+            {% else %}<span class="status-dot dot-warn"></span><span class="txt-warn">{{ r.status }}</span>{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center muted py-4">Tidak ada log sesuai filter ini.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if total_hal > 1 %}
+  <div class="panel-head" style="border-top:1px solid var(--border);border-bottom:0">
+    <span class="muted mono" style="font-size:12px">Menampilkan maksimal 50 baris per halaman</span>
+    <div class="d-flex gap-2">
+      {% if hal > 1 %}
+      <a class="btn btn-sm btn-outline-secondary py-0 px-2" href="?tab=log&{{ base_qs }}{% if petugas %}&petugas={{ petugas|urlencode }}{% endif %}&hal={{ hal - 1 }}">Sebelumnya</a>
+      {% endif %}
+      {% if hal < total_hal %}
+      <a class="btn btn-sm btn-outline-secondary py-0 px-2" href="?tab=log&{{ base_qs }}{% if petugas %}&petugas={{ petugas|urlencode }}{% endif %}&hal={{ hal + 1 }}">Berikutnya</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if siap %}
+<script>
+
+
+window.addEventListener("load", () => {
+  if (typeof echarts === "undefined") return;
+  const charts = [];
+  const activeTab = {{ tab | tojson }};
+  const baseFont = { fontFamily: "IBM Plex Sans, system-ui, sans-serif", fontSize: 12, color: "#5b6c75" };
+
+  if (activeTab === "ringkasan") {
+    const topData = {{ top_petugas | tojson }};
+    const elTop = document.getElementById("chart-top");
+    if (elTop && topData.length) {
+      const c = echarts.init(elTop);
+      c.setOption({
+        animation: false,
+        textStyle: baseFont,
+        tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+        grid: { left: 165, right: 20, top: 8, bottom: 24 },
+        xAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: "#edf1f3" } } },
+        yAxis: { type: "category", data: topData.map(x => x.label), axisLabel: { width: 155, overflow: "truncate" } },
+        series: [{
+          name: "Skor risiko",
+          type: "bar",
+          barMaxWidth: 18,
+          data: topData.map(x => ({
+            value: x.skor_risiko,
+            itemStyle: { color: x.level === "Tinggi" ? "#b42318" : (x.level === "Sedang" ? "#a66a00" : "#0f6e63") }
+          }))
+        }]
+      });
+      c.on("click", p => {
+        const it = topData[p.dataIndex];
+        if (!it || !it.nik) return;
+        const u = new URL(window.location.href);
+        u.searchParams.set("tab", "log");
+        u.searchParams.set("petugas", it.nik);
+        u.searchParams.set("hal", "1");
+        window.location.href = u.toString();
+      });
+      charts.push(c);
+    }
+
+    const trenData = {{ tren | tojson }};
+    const elTren = document.getElementById("chart-tren");
+    if (elTren && trenData.length) {
+      const c = echarts.init(elTren);
+      c.setOption({
+        animation: false,
+        textStyle: baseFont,
+        tooltip: { trigger: "axis" },
+        legend: { top: 0, itemWidth: 10, itemHeight: 8 },
+        grid: { left: 42, right: 42, top: 30, bottom: 24 },
+        xAxis: { type: "category", data: trenData.map(x => x.bulan) },
+        yAxis: [
+          { type: "value", max: 100, axisLabel: { formatter: "{value}%" }, splitLine: { lineStyle: { color: "#edf1f3" } } },
+          { type: "value", minInterval: 1, splitLine: { show: false } }
+        ],
+        series: [
+          {
+            name: "% Tidak tertib",
+            type: "line",
+            smooth: true,
+            symbolSize: 5,
+            itemStyle: { color: "#0f6e63" },
+            areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: "rgba(15,110,99,0.16)" }, { offset: 1, color: "rgba(15,110,99,0)" }]) },
+            data: trenData.map(x => x.persen_tidak_tertib)
+          },
+          {
+            name: "% Data kurang",
+            type: "line",
+            smooth: true,
+            symbolSize: 5,
+            itemStyle: { color: "#1d5f94" },
+            data: trenData.map(x => x.persen_data_kurang)
+          },
+          {
+            name: "Aksi hapus",
+            type: "line",
+            yAxisIndex: 1,
+            symbolSize: 4,
+            lineStyle: { type: "dashed" },
+            itemStyle: { color: "#b42318" },
+            data: trenData.map(x => x.hapus)
+          }
+        ]
+      });
+      charts.push(c);
+    }
+  } else if (activeTab === "petugas") {
+    const scatterData = {{ scatter | tojson }};
+    const elScatter = document.getElementById("chart-scatter");
+    if (elScatter && scatterData.length) {
+      const c = echarts.init(elScatter);
+      const warna = { Tinggi: "#b42318", Sedang: "#a66a00", Rendah: "#0f6e63" };
+      c.setOption({
+        animation: false,
+        textStyle: baseFont,
+        tooltip: {
+          formatter: p => {
+            const d = p.data;
+            return `<strong>${d.nama}</strong> (${d.nik || "-"})<br/>Rasio: ${d.value[0]}% | Anomali: ${d.value[1]}<br/>Temuan: ${d.value[2]} | Risiko: ${d.value[3]}<br/><span style="color:#5b6c75">${d.alasan}</span>`;
+          }
+        },
+        grid: { left: 46, right: 16, top: 14, bottom: 34 },
+        xAxis: { type: "value", name: "Rasio (%)", nameLocation: "middle", nameGap: 22, max: 100, splitLine: { lineStyle: { color: "#edf1f3" } } },
+        yAxis: { type: "value", name: "Anomali", max: 100, splitLine: { lineStyle: { color: "#edf1f3" } } },
+        series: [{
+          type: "scatter",
+          symbolSize: d => Math.max(8, Math.min(28, 7 + Math.sqrt(d[2]) * 3.5)),
+          data: scatterData.map(x => ({ ...x, itemStyle: { color: warna[x.level] || "#0f6e63", opacity: 0.85 } }))
+        }]
+      });
+      charts.push(c);
+    }
+
+    const heat = {{ heatmap | tojson }};
+    const elHeat = document.getElementById("chart-heatmap");
+    if (elHeat && heat.max > 0) {
+      const c = echarts.init(elHeat);
+      c.setOption({
+        animation: false,
+        textStyle: baseFont,
+        tooltip: {
+          formatter: p => `${heat.hari[p.value[1]]} jam ${String(p.value[0]).padStart(2, "0")}:00 — <strong>${p.value[2]}</strong> temuan`
+        },
+        grid: { left: 54, right: 12, top: 8, bottom: 38 },
+        xAxis: { type: "category", data: Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0")) },
+        yAxis: { type: "category", data: heat.hari },
+        visualMap: {
+          min: 0, max: heat.max, orient: "horizontal", left: "center", bottom: 0, itemHeight: 8,
+          inRange: { color: ["#eef4f3", "#c9973b", "#b42318"] }
+        },
+        series: [{ type: "heatmap", data: heat.data }]
+      });
+      charts.push(c);
+    }
+  }
+
+  window.addEventListener("resize", () => charts.forEach(c => c.resize()));
+});
+</script>
+{% endif %}
+{% endblock %}

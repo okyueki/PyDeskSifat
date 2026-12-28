@@ -1,0 +1,385 @@
+{% extends "core/base.html" %}
+{% set module = "farmasi" %}
+
+{% block title %}{{ active_name }} | {{ nama_modul }}{% endblock %}
+{% set filters = "ed_hari=" ~ ed_hari ~ "&dead_hari=" ~ dead_hari %}
+{% set active = "ringkasan&mode=tabel" if tab == "ringkasan" and visual is not defined else tab %}
+{% set items = [
+  ('ringkasan', 'Ikhtisar', 'integrasi', none, 0, ''),
+  ('ringkasan&mode=tabel', 'Darurat stok', 'ringkasan', kpi.jml_darurat, 1, 'Persediaan'),
+  ('fefo', 'Kedaluwarsa', 'fefo', kpi.jml_fefo, 2, ''),
+  ('deadstock', 'Stok tidak bergerak', 'deadstock', kpi.jml_dead, 5, ''),
+  ('depo', 'Stok per depo', 'depo', depo_rows|length, 6, ''),
+  ('kartu', 'Kartu stok', 'log', none, none, ''),
+  ('opname', 'Selisih opname', 'check', opname_list|length, 4, ''),
+  ('narkotika', 'Obat terkontrol', 'farmasi', narko_rows|length, 8, ''),
+  ('abc', 'Analisis ABC', 'chart', abc_rows|length, 7, 'Analisis'),
+  ('hpp', 'Laporan HPP', 'keuangan', none, none, ''),
+  ('stagnant', 'Stagnant stock', 'deadstock', none, none, ''),
+  ('perencanaan', 'Perencanaan kebutuhan', 'chart', none, 9, 'Pengadaan'),
+  ('draft_po', 'Draft PO', 'check', none, none, ''),
+  ('supplier', 'Kinerja pemasok', 'supplier', supplier_rows|length, 3, '')
+] if kpi is defined else [] %}
+{% block extra_head %}
+<style>
+.farmasi { --muted:#525e73; --warn:#945106; --danger:#b42332; }
+.farmasi .kpi-val { overflow-wrap:anywhere; }
+.farmasi .kpi-val.txt-danger { color:var(--danger); }
+.farmasi .kpi-val.txt-warn { color:var(--warn); }
+.farmasi .kpi-val.txt-ok { color:var(--ok); }
+.farmasi .table-dense { font-size:13px; }
+.farmasi .table-dense thead th { position:sticky; top:0; z-index:1; font-size:12px; font-weight:600; white-space:nowrap; }
+.farmasi .table-responsive { max-height:65vh; overflow:auto; }
+.farmasi .table-dense .num { text-align:right; white-space:nowrap; }
+.farmasi .table-dense td { padding:10px 14px; }
+.farmasi .table-dense tbody tr:nth-child(even):not(:hover) { background:#f7f9fc; }
+.farmasi .table-dense tbody tr:hover { background:#eef1ff; }
+.farmasi .pager { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:12px 16px; font-size:13px; font-variant-numeric:tabular-nums; }
+.farmasi .pager span { margin-right:auto; }
+.farmasi a:focus-visible { outline:2px solid #4845b8; outline-offset:2px; }
+.farmasi .btn.btn-sm{padding:7px 11px}
+.farmasi .ed-note{background:#fff6e6;border-left:3px solid #d29632;padding:9px 12px;border-radius:4px;font-size:13px;margin-bottom:12px}
+</style>
+{% endblock %}
+{% block content %}
+<div class="farmasi">
+{% if tab == "kartu" and siap %}
+{% include "modules/farmasi/kartu.html" %}
+{% elif tab == "hpp" and siap %}
+{% include "modules/farmasi/hpp.html" %}
+{% elif tab == "stagnant" and siap %}
+{% include "modules/farmasi/stagnant.html" %}
+{% elif pengadaan %}
+{% include "modules/farmasi/pengadaan.html" %}
+{% else %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="module-title">{{ nama_modul }}{% if nama_modul != active_name %} <span class="muted">/</span> {{ active_name }}{% endif %}</h1>
+    {% if siap %}
+    <div class="muted" style="font-size:12px">
+      Stok diperbarui <span class="mono">{{ diperbarui }}</span>
+      {% if tab != 'depo' %}<span class="mx-1">|</span> Batas FEFO <span class="mono">{{ ed_hari }}</span> hari
+      <span class="mx-1">|</span> Batas dead stock <span class="mono">{{ dead_hari }}</span> hari{% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% if siap %}
+  <div class="d-flex flex-wrap gap-2">
+
+    {% if ekspor_terganggu %}
+    <span class="txt-warn">CSV ditunda karena pembaruan gagal</span>
+    {% else %}
+    <a class="btn btn-sm btn-outline-secondary" href="export/csv?tab={{ tab }}&amp;ed_hari={{ ed_hari }}&amp;dead_hari={{ dead_hari }}">{{ "CSV darurat stok" if tab == "ringkasan" else "CSV rekap semua depo" if tab == "depo" else "Unduh CSV lengkap" }}</a>
+    {% endif %}
+    <a class="btn btn-sm btn-primary" href="export/laporan?ed_hari={{ ed_hari }}&dead_hari={{ dead_hari }}">Cetak laporan</a>
+  </div>
+  {% endif %}
+</div>
+
+{% if not siap %}
+<div class="panel panel-body muted">Data logistik farmasi belum ditarik. Jalankan layanan ETL untuk membuat file parquet di <code>data/farmasi/</code>.</div>
+{% else %}
+
+{% if etl_errors %}
+<div class="panel panel-body mb-3" style="border-color:#d8b065;background:#fffaf0;font-size:12.5px">
+  <strong class="txt-warn">Pembaruan gagal untuk</strong>
+  {% for e in etl_errors %}<span class="mono ms-2">{{ e.table }}</span>{% if not loop.last %},{% endif %}{% endfor %}
+  <span class="muted ms-2">Data terkait mungkin lama atau belum tersedia. Angka nol belum dapat dikonfirmasi.</span>
+</div>
+{% endif %}
+
+{% if tab != "depo" %}
+{% if kpi.jml_tanpa_ed %}
+<p class="txt-warn ed-note"><strong>{{ kpi.jml_tanpa_ed }} batch masih memiliki stok tanpa tanggal kedaluwarsa.</strong> Batch ini tidak masuk hitungan FEFO. Periksa tanggal pada data batch.</p>
+{% endif %}
+{% if kpi.jml_min_kosong %}
+<div class="panel panel-body mb-3 txt-warn">{{ kpi.jml_min_kosong }} item belum memiliki stok minimum. Jumlah dan nilai kekurangannya belum dapat dihitung.</div>
+{% endif %}
+{% set qs = "ed_hari=" ~ ed_hari ~ "&dead_hari=" ~ dead_hari %}
+
+{% if visual is defined %}
+{% include "modules/farmasi/visual.html" %}
+{% endif %}
+<div id="rincian"></div>
+
+{% if visual is not defined %}
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Darurat stok</div>
+    <div class="kpi-val {% if kpi.jml_darurat > 0 %}txt-danger{% else %}txt-ok{% endif %}">{{ kpi.jml_darurat }}</div>
+    <div class="kpi-sub">{{ kpi.jml_anomali }} anomali &middot; {{ kpi.jml_kosong }} kosong &middot; {{ kpi.jml_darurat - kpi.jml_kosong - kpi.jml_anomali }} menipis</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Batch lewat ED atau jatuh tempo dalam {{ ed_hari }} hari</div>
+    <div class="kpi-val {% if kpi.jml_fefo > 0 %}txt-warn{% else %}txt-ok{% endif %}">{{ kpi.jml_fefo }}</div>
+    <div class="kpi-sub">Lewat {{ kpi.jml_lewat_ed }} | Hari ini {{ kpi.jml_ed_hari_ini }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Ketepatan kirim supplier</div>
+    <div class="kpi-val">{% if kpi.ketepatan_rs is not none %}{{ kpi.ketepatan_rs }}%{% else %}-{% endif %}</div>
+    <div class="kpi-sub">{{ supplier_rows|length }} pemasok &middot; pesanan vs penerimaan</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Nilai kekurangan saat opname</div>
+    <div class="kpi-val {% if kpi.total_hilang > 0 %}txt-danger{% endif %}">Rp {{ "{:,.0f}".format(kpi.total_hilang).replace(",", ".") }}</div>
+    <div class="kpi-sub">Lebih Rp {{ "{:,.0f}".format(kpi.total_lebih).replace(",", ".") }}</div>
+  </div>
+</div>
+
+{% endif %}
+{% else %}
+{% set qs = dict(ed_hari=ed_hari, dead_hari=dead_hari, depo=depo, letak=letak, cari=cari)|urlencode %}
+{% endif %}
+{% set url = "?tab=" ~ tab ~ "&mode=tabel&" ~ qs ~ "&halaman=" %}
+{% macro navigasi() %}
+{% if total and visual is not defined %}
+<nav class="pager" aria-label="Halaman tabel">
+  <span class="muted">Baris {{ awal + 1 }}&ndash;{{ awal + baris|length }} dari {{ total }}</span>
+  {% if halaman > 1 %}<a class="btn btn-sm btn-outline-secondary" href="{{ url }}{{ halaman - 1 }}#daftar">Sebelumnya</a>{% endif %}
+  {% if jumlah_halaman > 1 %}Halaman {{ halaman }} / {{ jumlah_halaman }}{% endif %}
+  {% if halaman < jumlah_halaman %}<a class="btn btn-sm btn-outline-secondary" href="{{ url }}{{ halaman + 1 }}#daftar">Berikutnya</a>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
+<div{% if tab != 'depo' %} id="daftar"{% endif %}>
+{% if tab != "depo" %}{{ navigasi() }}{% endif %}
+{% if tab == "ringkasan" %}
+<div class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Stok negatif, kosong, atau di bawah minimum</h2>
+    {% if visual is defined %}
+    <a href="?tab=ringkasan&amp;mode=tabel&amp;{{ filters }}">Lihat semua ({{ total }}) &rarr;</a>
+    {% else %}
+    <span class="muted" style="font-size:12px">Nilai persediaan aktif Rp {{ "{:,.0f}".format(kpi.nilai_aset).replace(",", ".") }}</span>{% endif %}
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead><tr><th>Kode</th><th>Nama obat / BHP</th><th>Status</th><th class="num">Stok</th><th class="num">Stok min</th><th class="num">Kurang</th><th class="num">Est. nilai kurang (Rp)</th></tr></thead>
+      <tbody>
+        {% for r in (baris[:5] if visual is defined else baris) %}
+        <tr>
+          <td class="mono muted">{{ r.kode_brng }}</td>
+          <td style="font-weight:500">{{ r.nama_brng }}</td>
+          <td class="text-nowrap">
+            {% if r.status_stok == "Anomali" %}<span class="status-dot dot-danger"></span><span class="txt-danger">Anomali</span>
+            {% elif r.status_stok == "Kosong" %}<span class="status-dot dot-danger"></span><span class="txt-danger">Kosong</span>
+            {% else %}<span class="status-dot dot-warn"></span><span class="txt-warn">Menipis</span>{% endif %}
+          </td>
+          <td class="num {% if r.stok <= 0 %}txt-danger fw-semibold{% else %}txt-warn{% endif %}">{{ r.stok }}</td>
+          <td class="num muted">{{ r.stok_min if r.stok_min is not none else "Belum diatur" }}</td>
+          <td class="num">{% if r.kekurangan is none %}&mdash;{% else %}{{ r.kekurangan }}{% endif %}</td>
+          <td class="num mono">{% if r.nilai_kurang is none %}&mdash;{% else %}{{ "{:,.0f}".format(r.nilai_kurang).replace(",", ".") }}{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center muted py-4">Tidak ada stok negatif, kosong, atau di bawah minimum.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab == "fefo" %}
+<div class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Kedaluwarsa berdasarkan batch (FEFO)</h2>
+    <form method="get" class="d-flex align-items-center gap-2">
+      <input type="hidden" name="tab" value="fefo">
+      <input type="hidden" name="dead_hari" value="{{ dead_hari }}">
+      <label class="muted mb-0" style="font-size:12px">Rentang</label>
+      <select name="ed_hari" class="form-select form-select-sm" style="width:110px" onchange="this.form.submit()">
+        <option value="30" {% if ed_hari == 30 %}selected{% endif %}>&le; 30 hari</option>
+        <option value="90" {% if ed_hari == 90 %}selected{% endif %}>&le; 90 hari</option>
+        <option value="180" {% if ed_hari == 180 %}selected{% endif %}>&le; 180 hari</option>
+      </select>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead><tr><th>Kode</th><th>Nama obat</th><th>No. batch</th><th>Tgl ED</th><th>Status</th><th class="num">Waktu ke ED</th><th class="num">Qty</th><th class="num">Nilai (Rp)</th></tr></thead>
+      <tbody>
+        {% for r in baris %}
+        <tr>
+          <td class="mono muted">{{ r.kode_brng }}</td>
+          <td style="font-weight:500">{{ r.nama_brng }}</td>
+          <td class="mono">{{ r.no_batch }}</td>
+          <td class="mono">{{ r.tgl_kadaluarsa }}</td>
+          <td class="text-nowrap">
+            {% if r.status_ed == "Lewat ED" %}<span class="status-dot dot-danger"></span><span class="txt-danger">Lewat ED</span>
+            {% elif r.status_ed == "ED Hari Ini" %}<span class="status-dot dot-danger"></span><span class="txt-danger">ED Hari Ini</span>
+            {% else %}<span class="status-dot dot-warn"></span><span class="txt-warn">Akan ED</span>{% endif %}
+          </td>
+          <td class="num {% if r.sisa_hari <= 30 %}txt-danger fw-semibold{% else %}txt-warn{% endif %}">{% if r.sisa_hari < 0 %}Lewat {{ -r.sisa_hari }} hari{% elif r.sisa_hari == 0 %}Hari ini{% else %}{{ r.sisa_hari }} hari{% endif %}</td>
+          <td class="num">{{ r.sisa }}</td>
+          <td class="num mono">{{ "{:,.0f}".format(r.nilai).replace(",", ".") }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center muted py-4">Tidak ada batch mendekati kedaluwarsa dalam {{ ed_hari }} hari.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab == "supplier" %}
+<div class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Evaluasi ketepatan kirim &amp; lead time supplier</h2>
+    <span class="muted" style="font-size:12px">Ketepatan = &Sigma; indeks / (item &times; 2) &times; 100%</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead><tr><th>Supplier</th><th class="num">SP</th><th class="num">Item</th><th class="num">Tepat</th><th class="num">Kurang</th><th class="num">Lebih</th><th class="num">Kosong</th><th class="num">Ketepatan</th><th class="num">Lead time</th></tr></thead>
+      <tbody>
+        {% for s in baris %}
+        <tr>
+          <td style="font-weight:500">{{ s.nama_suplier }}</td>
+          <td class="num">{{ s.jml_sp }}</td>
+          <td class="num">{{ s.jml_item }}</td>
+          <td class="num txt-ok">{{ s.tepat }}</td>
+          <td class="num {% if s.kurang > 0 %}txt-warn{% endif %}">{{ s.kurang }}</td>
+          <td class="num">{{ s.lebih }}</td>
+          <td class="num {% if s.kosong > 0 %}txt-danger{% endif %}">{{ s.kosong }}</td>
+          <td class="num fw-semibold {% if s.ketepatan_pct < 75 %}txt-danger{% elif s.ketepatan_pct < 90 %}txt-warn{% else %}txt-ok{% endif %}">{{ s.ketepatan_pct }}%</td>
+          <td class="num muted">{% if s.lead_rata is not none %}{{ s.lead_rata }} hr{% else %}-{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="text-center muted py-4">Belum ada data surat pemesanan untuk diverifikasi.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab == "opname" %}
+<div class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Selisih stok opname (nominal hilang dan lebih)</h2>
+    <span class="muted" style="font-size:12px">Stok opname tidak membuat jurnal otomatis — perlu penyesuaian akuntansi</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead><tr><th>Tanggal</th><th>Kode</th><th>Nama obat</th><th>Bangsal</th><th class="num">Selisih</th><th class="num">Hilang (Rp)</th><th class="num">Lebih (Rp)</th></tr></thead>
+      <tbody>
+        {% for o in baris %}
+        <tr>
+          <td class="mono">{{ o.tanggal }}</td>
+          <td class="mono muted">{{ o.kode_brng }}</td>
+          <td style="font-weight:500">{{ o.nama_brng }}</td>
+          <td class="mono muted">{{ o.kd_bangsal }}</td>
+          <td class="num">{{ o.selisih }}</td>
+          <td class="num mono {% if o.nomihilang > 0 %}txt-danger{% endif %}">{{ "{:,.0f}".format(o.nomihilang).replace(",", ".") }}</td>
+          <td class="num mono {% if o.nomilebih > 0 %}txt-ok{% endif %}">{{ "{:,.0f}".format(o.nomilebih).replace(",", ".") }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center muted py-4">Tidak ada selisih opname pada periode ini.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab == "deadstock" %}
+<div class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Obat tidak bergerak (dead stock)</h2>
+    <form method="get" class="d-flex align-items-center gap-2">
+      <input type="hidden" name="tab" value="deadstock">
+      <input type="hidden" name="ed_hari" value="{{ ed_hari }}">
+      <span class="muted" style="font-size:12px">{% if kpi.nilai_dead is not none %}Nilai Rp {{ "{:,.0f}".format(kpi.nilai_dead).replace(",", ".") }}{% endif %}</span>
+      <select name="dead_hari" class="form-select form-select-sm" style="width:120px" onchange="this.form.submit()">
+        <option value="30" {% if dead_hari == 30 %}selected{% endif %}>&ge; 30 hari</option>
+        <option value="90" {% if dead_hari == 90 %}selected{% endif %}>&ge; 90 hari</option>
+        <option value="180" {% if dead_hari == 180 %}selected{% endif %}>&ge; 180 hari</option>
+        <option value="365" {% if dead_hari == 365 %}selected{% endif %}>&ge; 365 hari</option>
+      </select>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead><tr><th>Kode</th><th>Nama obat</th><th class="num">Stok</th><th>Transaksi terakhir</th><th class="num">Diam (hari)</th><th class="num">Nilai tertahan (Rp)</th></tr></thead>
+      <tbody>
+        {% for d in baris %}
+        <tr>
+          <td class="mono muted">{{ d.kode_brng }}</td>
+          <td style="font-weight:500">{{ d.nama_brng }}</td>
+          <td class="num">{{ d.stok }}</td>
+          <td class="mono muted">{{ d.tgl_terakhir or "Belum ada" }}</td>
+          <td class="num">{{ d.hari_diam if d.hari_diam is not none else "-" }}</td>
+          <td class="num mono">{{ "{:,.0f}".format(d.nilai).replace(",", ".") }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center muted py-4">{% if kpi.jml_dead is none %}Analisis ditunda sampai stok dan riwayat pergerakan tersedia.{% else %}Tidak ada obat tidak bergerak pada batas {{ dead_hari }} hari.{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab == "depo" %}
+{% include "modules/farmasi/depo.html" %}
+{% elif tab == "abc" %}
+<div class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Analisa ABC &amp; Fast/Slow moving (sumber: pemakaian obat)</h2>
+    <span class="muted" style="font-size:12px">A &le; 80% nilai | B &le; 95% | C &gt; 95%</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead><tr><th>Kode</th><th>Nama obat</th><th class="num">Qty</th><th class="num">Nilai (Rp)</th><th class="num">Porsi</th><th class="num">Kumulatif</th><th>ABC</th><th>Kecepatan</th></tr></thead>
+      <tbody>
+        {% for a in baris %}
+        <tr>
+          <td class="mono muted">{{ a.kode_brng }}</td>
+          <td style="font-weight:500">{{ a.nama_brng }}</td>
+          <td class="num">{{ a.jml }}</td>
+          <td class="num mono">{{ "{:,.0f}".format(a.nilai).replace(",", ".") }}</td>
+          <td class="num muted">{{ a.porsi_pct }}%</td>
+          <td class="num muted">{{ a.kumulatif_pct }}%</td>
+          <td><strong class="{% if a.kelas_abc == 'A' %}txt-danger{% elif a.kelas_abc == 'B' %}txt-warn{% else %}muted{% endif %}">{{ a.kelas_abc }}</strong></td>
+          <td><span class="{% if a.kecepatan == 'Fast' %}txt-ok{% else %}muted{% endif %}">{{ a.kecepatan }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center muted py-4">Belum ada data pemakaian obat dari <code>data/integrasi/farmasi_pakai.parquet</code>.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab == "narkotika" %}
+<div class="panel">
+  <div class="panel-head"><h2 class="panel-title">Pemantauan narkotika, psikotropika &amp; prekursor</h2></div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead><tr><th>Kode</th><th>Nama obat</th><th>Golongan</th><th class="num">Stok</th><th class="num">Stok min</th><th class="num">Nilai (Rp)</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for n in baris %}
+        <tr>
+          <td class="mono muted">{{ n.kode_brng }}</td>
+          <td style="font-weight:500">{{ n.nama_brng }}</td>
+          <td class="muted">{{ n.golongan }}</td>
+          <td class="num">{{ n.stok }}</td>
+          <td class="num muted">{{ n.stok_min if n.stok_min is not none else "Belum diatur" }}</td>
+          <td class="num mono">{{ "{:,.0f}".format(n.nilai).replace(",", ".") }}</td>
+          <td>
+            {% if n.status_stok in ("Kosong", "Anomali") %}<span class="status-dot dot-danger"></span><span class="txt-danger">{{ n.status_stok }}</span>
+            {% elif n.status_stok != "Aman" %}<span class="status-dot dot-warn"></span><span class="txt-warn">{{ n.status_stok }}</span>
+            {% else %}<span class="status-dot dot-ok"></span><span class="txt-ok">{{ n.status_stok }}</span>{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center muted py-4">Belum ada data golongan narkotika/psikotropika (jalankan ETL terbaru).</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endif %}
+{% if jumlah_halaman > 1 %}{{ navigasi() }}{% endif %}
+</div>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

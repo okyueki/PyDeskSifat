@@ -1,0 +1,20 @@
+{
+  "disahkan": true,
+  "mode": "lepas",
+  "gabungan": true,
+  "umur_menit": 120,
+  "selisih_detik": 60,
+  "cadangan": 5,
+  "cakupan": 27,
+  "umur_po": 90,
+  "kosong_nol": true,
+  "awal": ["AP"],
+  "kelompok": {
+    "Apotek": ["AP"],
+    "Gudang": ["GD"],
+    "IGD": ["IGD"]
+  },
+  "penyangga": [],
+  "editor": ["D0000004", "120000134"],
+  "peninjau": ["D0000004", "120000134"]
+}

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laporan Analisa SDM | Dashboard SIMRS</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0/dist/css/tabler.min.css">
+<style>
+  body { background: #fff; color: #162126; }
+  .wrap { max-width: 1050px; margin: 0 auto; padding: 24px; }
+  h2 { margin-top: 22px; border-bottom: 2px solid #0f6e63; padding-bottom: 4px; font-size: 1rem; color: #0f6e63; }
+  table { font-size: 0.84rem; }
+  .ttd-box { height: 68px; }
+  @media print {
+    .no-print { display: none !important; }
+    .wrap { max-width: 100%; padding: 0; }
+    h2 { page-break-after: avoid; }
+    tr { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="d-flex justify-content-between align-items-start mb-3">
+    <div>
+      <h1 class="mb-1" style="font-size:1.35rem">Laporan Analisa SDM, Beban Dokter &amp; Utilisasi Bangsal</h1>
+      <div class="text-secondary small">
+        Periode: <strong>{{ dari }} s/d {{ sampai }}</strong> |
+        Data ditarik: <strong>{{ diperbarui }}</strong> |
+        Dicetak: <strong>{{ dicetak }}</strong>
+      </div>
+    </div>
+    <div class="no-print d-flex gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="/sdm/?dari={{ dari }}&sampai={{ sampai }}">Kembali</a>
+      <button class="btn btn-sm btn-primary" onclick="window.print()">Cetak / PDF</button>
+    </div>
+  </div>
+
+  {% if not siap %}
+  <div class="alert alert-info">Data SDM belum tersedia.</div>
+  {% else %}
+  <h2>1. Ringkasan SDM &amp; Kapasitas Layanan</h2>
+  <div class="row g-2 mb-2">
+    <div class="col-3"><div class="card card-sm"><div class="card-body py-2"><div class="text-secondary small">Dokter Aktif</div><div class="h3 mb-0">{{ dokter_rows|length }}</div></div></div></div>
+    <div class="col-3"><div class="card card-sm"><div class="card-body py-2"><div class="text-secondary small">Aktivitas Luar Shift</div><div class="h3 mb-0">{{ jml_peg_tidak_tertib }} ({{ pegawai_rekap|length }} peg.)</div></div></div></div>
+    <div class="col-3"><div class="card card-sm"><div class="card-body py-2"><div class="text-secondary small">Jadwal Belum Lengkap</div><div class="h3 mb-0">{{ jml_jadwal_kosong }}</div></div></div></div>
+    <div class="col-3"><div class="card card-sm"><div class="card-body py-2"><div class="text-secondary small">BOR Rumah Sakit</div><div class="h3 mb-0">{{ bor_rs }}% ({{ total_tt }} TT)</div></div></div></div>
+  </div>
+
+  <h2>2. Beban Layanan Dokter (Top 25)</h2>
+  <table class="table table-bordered table-sm">
+    <thead class="table-light"><tr><th>Dokter</th><th>Poli Utama</th><th class="text-end">Pasien</th><th class="text-end">Rata/Hari</th><th class="text-end">Log SIMRS</th><th class="text-end">Billing (Rp)</th></tr></thead>
+    <tbody>
+      {% for dr in dokter_rows[:25] %}
+      <tr><td>{{ dr.nm_dokter }}</td><td>{{ dr.poli_utama }}</td><td class="text-end">{{ dr.kunjungan }}</td><td class="text-end">{{ dr.rata_harian }}</td><td class="text-end">{{ dr.aktivitas_simrs }}</td><td class="text-end">{{ "{:,.0f}".format(dr.billing).replace(",", ".") }}</td></tr>
+      {% else %}
+      <tr><td colspan="6" class="text-center text-secondary">Belum ada data beban dokter.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>3. Kepatuhan Shift Pegawai (Non-Dokter, Top 25)</h2>
+  <table class="table table-bordered table-sm">
+    <thead class="table-light"><tr><th>#</th><th>Nama</th><th>NIP</th><th class="text-end">Temuan</th><th class="text-end">Total</th><th class="text-end">Rasio</th><th class="text-end">Hari</th><th>Status Dominan</th></tr></thead>
+    <tbody>
+      {% for r in pegawai_rekap[:25] %}
+      <tr><td>{{ loop.index }}</td><td>{{ r.nama or "(Non-pegawai)" }}</td><td>{{ r.nik or "-" }}</td><td class="text-end">{{ r.temuan }}</td><td class="text-end">{{ r.total }}</td><td class="text-end">{{ r.persen }}%</td><td class="text-end">{{ r.hari }}</td><td>{{ r.status_utama }}</td></tr>
+      {% else %}
+      <tr><td colspan="8" class="text-center text-secondary">Tidak ada pelanggaran shift pegawai.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>4. Utilisasi Bangsal (BOR &amp; ALOS)</h2>
+  <table class="table table-bordered table-sm">
+    <thead class="table-light"><tr><th>Bangsal</th><th class="text-end">TT</th><th class="text-end">Pasien</th><th class="text-end">Hari Rawat</th><th class="text-end">BOR</th><th class="text-end">ALOS</th></tr></thead>
+    <tbody>
+      {% for b in bangsal_rows %}
+      <tr><td>{{ b.nm_bangsal }}</td><td class="text-end">{{ b.jumlah_tt }}</td><td class="text-end">{{ b.pasien }}</td><td class="text-end">{{ b.hari_rawat }}</td><td class="text-end">{{ b.bor }}%</td><td class="text-end">{{ b.alos }} hr</td></tr>
+      {% else %}
+      <tr><td colspan="6" class="text-center text-secondary">Belum ada data rawat inap.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="row text-center mt-5 pt-2">
+    <div class="col-4"><div class="small">Disusun oleh,</div><div class="fw-semibold">Kepala Bagian SDM / Kepegawaian</div><div class="ttd-box"></div><div>( __________________________ )</div></div>
+    <div class="col-4"><div class="small">Diverifikasi oleh,</div><div class="fw-semibold">Kabid Pelayanan</div><div class="ttd-box"></div><div>( __________________________ )</div></div>
+    <div class="col-4"><div class="small">Mengetahui,</div><div class="fw-semibold">Direktur Rumah Sakit</div><div class="ttd-box"></div><div>( __________________________ )</div></div>
+  </div>
+  {% endif %}
+</div>
+</body>
+</html>

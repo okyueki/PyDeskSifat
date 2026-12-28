@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masuk | SIMRS Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #17181c;
+    background:
+      radial-gradient(640px circle at 14% 16%, rgba(167, 139, 250, 0.24), transparent 55%),
+      radial-gradient(580px circle at 88% 22%, rgba(92, 200, 238, 0.22), transparent 55%),
+      radial-gradient(520px circle at 52% 94%, rgba(249, 168, 212, 0.20), transparent 58%),
+      #f8f9fc;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .shell {
+    width: 100%;
+    max-width: 860px;
+    background: #ffffff;
+    border: 1px solid #eceef4;
+    border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(23, 24, 28, 0.06);
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    overflow: hidden;
+  }
+  @media (max-width: 720px) {
+    .shell { grid-template-columns: 1fr; max-width: 420px; }
+    .visual { display: none; }
+  }
+  .visual {
+    padding: 36px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background:
+      radial-gradient(420px circle at 85% 18%, rgba(167, 139, 250, 0.34), transparent 60%),
+      radial-gradient(360px circle at 12% 82%, rgba(92, 200, 238, 0.26), transparent 60%),
+      linear-gradient(155deg, #fbfaff 0%, #f4f7fc 100%);
+    border-right: 1px solid #eceef4;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.02em;
+  }
+  .brand-badge {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 16px rgba(124, 92, 252, 0.28);
+  }
+  .visual h2 {
+    margin: 0 0 10px;
+    font-size: 24px;
+    line-height: 1.25;
+    letter-spacing: -0.025em;
+  }
+  .visual p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: #5b6070;
+  }
+  .pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 22px;
+  }
+  .chip {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid #e6e8f0;
+    color: #454957;
+  }
+  .mini-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    height: 76px;
+    padding: 14px 16px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid #e8eaf2;
+    border-radius: 14px;
+  }
+  .mini-bars span {
+    flex: 1;
+    border-radius: 6px;
+  }
+  .form-side {
+    padding: 40px 36px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .mobile-brand { display: none; margin-bottom: 20px; }
+  @media (max-width: 720px) {
+    .form-side { padding: 30px 24px; }
+    .mobile-brand { display: inline-flex; }
+  }
+  .form-side h1 {
+    margin: 0 0 6px;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  .sub {
+    margin: 0 0 24px;
+    font-size: 13px;
+    color: #6b7080;
+  }
+  .alert {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #fdecec;
+    border: 1px solid #f5c9c5;
+    color: #b52d23;
+    font-size: 12.5px;
+    margin-bottom: 16px;
+  }
+  label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #363945;
+    margin-bottom: 6px;
+  }
+  .field { margin-bottom: 16px; }
+  .pw-wrap { position: relative; }
+  input[type="text"], input[type="password"] {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 13.5px;
+    font-family: inherit;
+    color: #17181c;
+    background: #fafbfe;
+    border: 1px solid #e1e4ee;
+    border-radius: 10px;
+    outline: none;
+    transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+  }
+  .pw-wrap input { padding-right: 42px; }
+  input:focus {
+    background: #ffffff;
+    border-color: #7c5cfc;
+    box-shadow: 0 0 0 3px rgba(124, 92, 252, 0.14);
+  }
+  .eye-btn {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 0;
+    background: transparent;
+    color: #6b7080;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 6px;
+  }
+  .eye-btn:hover { color: #17181c; background: #f0f1f6; }
+  .submit-btn {
+    width: 100%;
+    margin-top: 6px;
+    padding: 11px 16px;
+    border: 0;
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 600;
+    font-family: inherit;
+    color: #ffffff;
+    background: linear-gradient(135deg, #7c5cfc 0%, #6366f1 100%);
+    box-shadow: 0 6px 18px rgba(124, 92, 252, 0.28);
+    cursor: pointer;
+    transition: transform 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
+  }
+  .submit-btn:hover { box-shadow: 0 8px 22px rgba(124, 92, 252, 0.36); }
+  .submit-btn:active { transform: translateY(1px); }
+  .hint {
+    margin-top: 18px;
+    font-size: 12px;
+    color: #7d8292;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="shell gsap-card">
+    <section class="visual" aria-hidden="true">
+      <div class="brand">
+        <span class="brand-badge">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+        </span>
+        <span>SIMRS Analytics</span>
+      </div>
+
+      <div>
+        <h2>Kendali mutu dan analitik rumah sakit dalam satu tempat.</h2>
+        <p>Pantau keamanan data MRMIK 2.2, perencanaan logistik farmasi PKPO, keuangan, SDM, dan integrasi klinis secara read-only.</p>
+        <div class="pill-row">
+          <span class="chip">MRMIK 2.2</span>
+          <span class="chip">PKPO</span>
+          <span class="chip">Integrasi</span>
+          <span class="chip">Read-Only</span>
+        </div>
+      </div>
+
+      <div class="mini-bars">
+        <span style="height:34%;background:#e4e6f0"></span>
+        <span style="height:56%;background:#e4e6f0"></span>
+        <span style="height:88%;background:#a78bfa"></span>
+        <span style="height:62%;background:#5cc8ee"></span>
+        <span style="height:74%;background:#f5c147"></span>
+        <span style="height:94%;background:#58d19e"></span>
+        <span style="height:48%;background:#e4e6f0"></span>
+      </div>
+    </section>
+
+    <section class="form-side">
+      <div class="brand mobile-brand">
+        <span class="brand-badge">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+        </span>
+        <span>SIMRS Analytics</span>
+      </div>
+
+      <h1>Selamat datang</h1>
+      <p class="sub">Masuk menggunakan ID User dan password SIMRS Khanza Anda.</p>
+
+      {% if error %}
+      <div class="alert" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" action="/login" autocomplete="on">
+        <input type="hidden" name="next" value="{{ next_url }}">
+        <div class="field">
+          <label for="username">ID User Khanza</label>
+          <input id="username" name="username" type="text" value="{{ username }}" placeholder="Masukkan ID user" required autofocus autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="pw-wrap">
+            <input id="password" name="password" type="password" placeholder="Masukkan password" required autocomplete="current-password">
+            <button type="button" class="eye-btn" aria-label="Tampilkan password" onclick="togglePw()">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="submit-btn">Masuk</button>
+      </form>
+
+      <div class="hint">Akses database Khanza bersifat baca-saja (SELECT).</div>
+    </section>
+  </div>
+</main>
+
+<script>
+function togglePw() {
+  const el = document.getElementById("password");
+  el.type = el.type === "password" ? "text" : "password";
+}
+window.addEventListener("load", () => {
+  if (typeof gsap === "undefined") return;
+  const mm = gsap.matchMedia();
+  mm.add("(prefers-reduced-motion: no-preference)", () => {
+    gsap.from(".gsap-card", { y: 14, scale: 0.985, autoAlpha: 0, duration: 0.42, ease: "power2.out", clearProps: "transform,visibility" });
+    gsap.from(".mini-bars span", { scaleY: 0, transformOrigin: "bottom", duration: 0.5, stagger: 0.05, delay: 0.12, ease: "power2.out", clearProps: "transform" });
+  });
+});
+</script>
+</body>
+</html>

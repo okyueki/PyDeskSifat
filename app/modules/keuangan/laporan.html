@@ -1,0 +1,119 @@
+{% set gagal = etl_errors|default([])|map(attribute="table")|list %}
+{% set rvp_gagal = "rvp_klaim_bpjs" in gagal %}
+{% set ajuan_gagal = "pengajuan_biaya" in gagal %}
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laporan Analisa Keuangan | Dashboard SIMRS</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0/dist/css/tabler.min.css">
+<style>
+  body { background: #fff; color: #162126; }
+  .wrap { max-width: 1050px; margin: 0 auto; padding: 24px; }
+  h2 { margin-top: 22px; border-bottom: 2px solid #0f6e63; padding-bottom: 4px; font-size: 1rem; color: #0f6e63; }
+  table { font-size: 0.84rem; }
+  .ttd-box { height: 68px; }
+  @media print {
+    .no-print { display: none !important; }
+    .wrap { max-width: 100%; padding: 0; }
+    h2 { page-break-after: avoid; }
+    tr { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="d-flex justify-content-between align-items-start mb-3">
+    <div>
+      <h1 class="mb-1" style="font-size:1.35rem">Laporan Analisa Keuangan &amp; Billing SIMRS</h1>
+      <div class="text-secondary small">
+        Periode: <strong>{{ dari }} s/d {{ sampai }}</strong> |
+        Data ditarik: <strong>{{ diperbarui }}</strong> |
+        Dicetak: <strong>{{ dicetak }}</strong>
+      </div>
+    </div>
+    <div class="no-print d-flex gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="/keuangan/?dari={{ dari }}&sampai={{ sampai }}">Kembali</a>
+      <button class="btn btn-sm btn-primary" onclick="window.print()">Cetak / PDF</button>
+    </div>
+  </div>
+
+  {% if not siap %}
+  <div class="alert alert-info">Data keuangan belum tersedia.</div>
+  {% else %}
+  <h2>1. Ringkasan Billing &amp; Pelayanan</h2>
+  <div class="row g-2 mb-2">
+    <div class="col-3"><div class="card card-sm"><div class="card-body py-2"><div class="text-secondary small">Total Billing</div><div class="h3 mb-0">Rp {{ "{:,.0f}".format(kpi.total_billing).replace(",", ".") }}</div></div></div></div>
+    <div class="col-3"><div class="card card-sm"><div class="card-body py-2"><div class="text-secondary small">Belum Billing (Unbilled)</div><div class="h3 mb-0">{{ kpi.total_belum_billing }} kunjungan</div></div></div></div>
+    <div class="col-3"><div class="card card-sm"><div class="card-body py-2"><div class="text-secondary small">Kunjungan / Batal</div><div class="h3 mb-0">{{ kpi.total_kunjungan }} ({{ kpi.batal_pct }}%)</div></div></div></div>
+    <div class="col-3"><div class="card card-sm"><div class="card-body py-2"><div class="text-secondary small">Biaya Obat / Kunjungan</div><div class="h3 mb-0">Rp {{ "{:,.0f}".format(kpi.obat_per_kunjungan).replace(",", ".") }}</div></div></div></div>
+  </div>
+
+  <h2>2. Kinerja Billing per Poliklinik (Top 25)</h2>
+  <table class="table table-bordered table-sm">
+    <thead class="table-light"><tr><th>Poliklinik</th><th class="text-end">Kunjungan</th><th class="text-end">Batal</th><th class="text-end">Belum Billing</th><th class="text-end">Total Billing (Rp)</th><th class="text-end">Rata/Pasien (Rp)</th></tr></thead>
+    <tbody>
+      {% for p in poli_rows[:25] %}
+      <tr><td>{{ p.nm_poli }}</td><td class="text-end">{{ p.kunjungan }}</td><td class="text-end">{{ p.batal }} ({{ p.batal_pct }}%)</td><td class="text-end">{{ p.belum_billing }}</td><td class="text-end">{{ "{:,.0f}".format(p.billing).replace(",", ".") }}</td><td class="text-end">{{ "{:,.0f}".format(p.rata_biaya).replace(",", ".") }}</td></tr>
+      {% else %}
+      <tr><td colspan="6" class="text-center text-secondary">Tidak ada data poliklinik.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>3. Porsi Cara Bayar &amp; 15 Diagnosa Utama</h2>
+  <div class="row g-3">
+    <div class="col-5">
+      <table class="table table-bordered table-sm">
+        <thead class="table-light"><tr><th>Cara Bayar</th><th class="text-end">Kunj.</th><th class="text-end">Billing (Rp)</th><th class="text-end">Porsi</th></tr></thead>
+        <tbody>
+          {% for pj in pj_rows %}
+          <tr><td>{{ pj.cara_bayar }}</td><td class="text-end">{{ pj.kunjungan }}</td><td class="text-end">{{ "{:,.0f}".format(pj.billing).replace(",", ".") }}</td><td class="text-end">{{ pj.porsi_billing }}%</td></tr>
+          {% else %}
+          <tr><td colspan="4" class="text-center text-secondary">Tidak ada data cara bayar.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="col-7">
+      <table class="table table-bordered table-sm">
+        <thead class="table-light"><tr><th>Kode</th><th>Diagnosa Utama</th><th class="text-end">Kasus</th><th class="text-end">Billing (Rp)</th></tr></thead>
+        <tbody>
+          {% for d in diag_rows %}
+          <tr><td>{{ d.kd_penyakit }}</td><td>{{ d.nm_penyakit }}</td><td class="text-end">{{ d.kasus }}</td><td class="text-end">{{ "{:,.0f}".format(d.billing).replace(",", ".") }}</td></tr>
+          {% else %}
+          <tr><td colspan="4" class="text-center text-secondary">Belum ada data diagnosa.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <h2>4. Rekonsiliasi RVP Klaim BPJS &amp; Audit Keseimbangan Jurnal</h2>
+  <div class="row g-2 mb-2">
+    <div class="col-3"><div class="card card-sm"><div class="card-body py-2"><div class="text-secondary small">Klaim RVP</div><div class="h3 mb-0">{% if rvp_gagal %}Belum tersedia{% else %}{{ rvp.jml_klaim }} ({{ rvp.persen_bayar_rs }}%){% endif %}</div></div></div></div>
+    <div class="col-3"><div class="card card-sm"><div class="card-body py-2"><div class="text-secondary small">Selisih RVP</div><div class="h3 mb-0">{% if rvp_gagal %}Belum tersedia{% else %}Rp {{ "{:,.0f}".format(rvp.total_selisih).replace(",", ".") }}{% endif %}</div></div></div></div>
+    <div class="col-3"><div class="card card-sm"><div class="card-body py-2"><div class="text-secondary small">Pengeluaran Harian</div><div class="h3 mb-0">Rp {{ "{:,.0f}".format(anggaran.total_keluar).replace(",", ".") }}</div></div></div></div>
+    <div class="col-3"><div class="card card-sm"><div class="card-body py-2"><div class="text-secondary small">Jurnal Tidak Seimbang</div><div class="h3 mb-0">{{ jurnal.jml_selisih }} / {{ jurnal.jml_jurnal }}</div></div></div></div>
+  </div>
+  {% if jurnal.selisih_rows %}
+  <table class="table table-bordered table-sm mb-2">
+    <thead class="table-light"><tr><th>No. Jurnal</th><th>Tanggal</th><th>Keterangan</th><th class="text-end">Debet</th><th class="text-end">Kredit</th><th class="text-end">Selisih</th></tr></thead>
+    <tbody>
+      {% for j in jurnal.selisih_rows[:15] %}
+      <tr><td>{{ j.no_jurnal }}</td><td>{{ j.tgl }}</td><td>{{ j.keterangan }}</td><td class="text-end">{{ "{:,.0f}".format(j.debet).replace(",", ".") }}</td><td class="text-end">{{ "{:,.0f}".format(j.kredit).replace(",", ".") }}</td><td class="text-end">{{ "{:,.0f}".format(j.selisih).replace(",", ".") }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <div class="row text-center mt-5 pt-2">
+    <div class="col-4"><div class="small">Disusun oleh,</div><div class="fw-semibold">Kepala Unit Casemix / Kasir</div><div class="ttd-box"></div><div>( __________________________ )</div></div>
+    <div class="col-4"><div class="small">Diverifikasi oleh,</div><div class="fw-semibold">Kepala Bagian Keuangan</div><div class="ttd-box"></div><div>( __________________________ )</div></div>
+    <div class="col-4"><div class="small">Mengetahui,</div><div class="fw-semibold">Direktur Rumah Sakit</div><div class="ttd-box"></div><div>( __________________________ )</div></div>
+  </div>
+  {% endif %}
+</div>
+</body>
+</html>

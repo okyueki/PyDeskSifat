@@ -1,0 +1,33 @@
+{
+  "updated": "2026-12-28T05:09:09",
+  "tables": {
+    "rvp_klaim_bpjs": {
+      "ok": true,
+      "rows": 0
+    },
+    "pengajuan_biaya": {
+      "ok": true,
+      "rows": 5
+    },
+    "pengeluaran_harian": {
+      "ok": true,
+      "rows": 10
+    },
+    "jurnal_harian": {
+      "ok": true,
+      "rows": 29
+    },
+    "jurnal_selisih": {
+      "ok": true,
+      "rows": 0
+    },
+    "nota_jalan": {
+      "ok": true,
+      "rows": 11
+    },
+    "nota_inap": {
+      "ok": true,
+      "rows": 1
+    }
+  }
+}

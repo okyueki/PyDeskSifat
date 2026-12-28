@@ -1,0 +1,37 @@
+{
+  "updated": "2026-12-28T05:09:09",
+  "tables": {
+    "registrasi": {
+      "ok": true,
+      "rows": 49
+    },
+    "billing": {
+      "ok": true,
+      "rows": 16
+    },
+    "ranap": {
+      "ok": true,
+      "rows": 4
+    },
+    "kapasitas_tt": {
+      "ok": true,
+      "rows": 5
+    },
+    "diagnosa": {
+      "ok": true,
+      "rows": 27
+    },
+    "farmasi_pakai": {
+      "ok": true,
+      "rows": 32
+    },
+    "farmasi_stok": {
+      "ok": true,
+      "rows": 2011
+    },
+    "resep_harian": {
+      "ok": true,
+      "rows": 12
+    }
+  }
+}

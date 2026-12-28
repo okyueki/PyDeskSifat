@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laporan pemantauan keamanan data | Dashboard SIMRS</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0/dist/css/tabler.min.css">
+<style>
+  body { background: #fff; color: #182433; }
+  .report-wrap { max-width: 1050px; margin: 0 auto; padding: 24px; }
+  h2 { margin-top: 24px; border-bottom: 2px solid #0d3b36; padding-bottom: 4px; font-size: 1.05rem; color: #0d3b36; }
+  table { font-size: 0.85rem; }
+  .ttd-box { height: 70px; }
+  @media print {
+    .no-print { display: none !important; }
+    .report-wrap { max-width: 100%; padding: 0; }
+    h2 { page-break-after: avoid; }
+    table { page-break-inside: auto; }
+    tr { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="report-wrap">
+  <div class="d-flex justify-content-between align-items-start mb-3">
+    <div>
+      <h1 class="mb-1">Laporan Pemantauan, Evaluasi &amp; Tindak Lanjut Keamanan Data SIMRS</h1>
+      <div class="text-secondary">
+        Evaluasi keamanan data dan tindak lanjut perbaikan
+      </div>
+      <div class="small text-secondary mt-1">
+        Periode evaluasi: <strong>{{ dari }} s/d {{ sampai }}</strong> ·
+        Fokus: <strong>{{ kategori_label }}</strong> ·
+        Data ditarik: <strong>{{ diperbarui }}</strong> ·
+        Dicetak: <strong>{{ dicetak }}</strong> ·
+        Model ML: <strong>{{ ringkasan_ml.model if siap else "-" }}</strong>
+      </div>
+    </div>
+    <div class="no-print d-flex gap-2">
+      <a class="btn btn-outline-secondary" href="/pemantauan/?dari={{ dari }}&sampai={{ sampai }}&kategori={{ kategori }}&cari={{ cari|urlencode }}">Kembali</a>
+      <button class="btn btn-primary" onclick="window.print()">Cetak / Simpan PDF</button>
+    </div>
+  </div>
+
+  {% if not siap %}
+  <div class="alert alert-info">Data belum tersedia.</div>
+  {% else %}
+  <h2>1. Ringkasan Eksekutif</h2>
+  <div class="row g-2 mb-3">
+    <div class="col-3"><div class="card card-sm"><div class="card-body py-2"><div class="text-secondary small">Total Aktivitas</div><div class="h3 mb-0">{{ total }}</div></div></div></div>
+    <div class="col-3"><div class="card card-sm"><div class="card-body py-2"><div class="text-secondary small">Temuan Fokus</div><div class="h3 mb-0">{{ jumlah }} ({{ persen_temuan }}%)</div></div></div></div>
+    <div class="col-3"><div class="card card-sm"><div class="card-body py-2"><div class="text-secondary small">Risiko Tinggi / Anomali ML</div><div class="h3 mb-0">{{ ringkasan_ml.risiko_tinggi }} / {{ ringkasan_ml.jml_anomali }}</div></div></div></div>
+    <div class="col-3"><div class="card card-sm"><div class="card-body py-2"><div class="text-secondary small">Data Belum Lengkap</div><div class="h3 mb-0">{{ jml_data_kurang }}</div></div></div></div>
+  </div>
+  <div class="row g-2 mb-3">
+    {% for p in pilar_mrmik %}
+    <div class="col-4">
+      <div class="card card-sm h-100">
+        <div class="card-body py-2">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <strong>{{ p.nama }}</strong>
+            <span class="badge bg-light text-dark">{{ p.status }}</span>
+          </div>
+          <div class="small text-secondary mb-1">{{ p.subjudul }}</div>
+          {% for label, nilai in p.metrik %}
+          <div class="d-flex justify-content-between small"><span>{{ label }}</span><strong>{{ nilai }}</strong></div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <h2>2. Tren Evaluasi Bulanan dari Log SIMRS</h2>
+  <table class="table table-bordered table-sm">
+    <thead class="table-light">
+      <tr><th>Bulan</th><th class="text-end">Total Aktivitas</th><th class="text-end">Tidak Tertib</th><th class="text-end">% Tidak Tertib</th><th class="text-end">Data Kurang</th><th class="text-end">Aksi Hapus</th><th class="text-end">Petugas Melanggar / Aktif</th></tr>
+    </thead>
+    <tbody>
+      {% for b in tren %}
+      <tr>
+        <td>{{ b.bulan }}</td>
+        <td class="text-end">{{ b.total }}</td>
+        <td class="text-end">{{ b.tidak_tertib }}</td>
+        <td class="text-end">{{ b.persen_tidak_tertib }}%</td>
+        <td class="text-end">{{ b.data_kurang }} ({{ b.persen_data_kurang }}%)</td>
+        <td class="text-end">{{ b.hapus }}</td>
+        <td class="text-end">{{ b.petugas_tidak_tertib }} / {{ b.petugas_aktif }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="text-center text-secondary">Belum ada data tren bulanan.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>3. Daftar Prioritas Petugas Berdasarkan Skor Risiko ML</h2>
+  <table class="table table-bordered table-sm">
+    <thead class="table-light">
+      <tr><th>#</th><th>Nama</th><th>NIP</th><th class="text-end">Skor Risiko</th><th>Level</th><th class="text-end">Anomali ML</th><th class="text-end">Temuan/Total</th><th class="text-end">Rasio</th><th>Alasan Deteksi</th></tr>
+    </thead>
+    <tbody>
+      {% for r in rekap[:25] %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td>{{ r.nama or "(Non-pegawai)" }}</td>
+        <td>{{ r.nik or "-" }}</td>
+        <td class="text-end">{{ r.skor_risiko }}</td>
+        <td>{{ r.level_risiko }}</td>
+        <td class="text-end">{{ r.skor_anomali }}{% if r.is_anomali %} (Anomali){% endif %}</td>
+        <td class="text-end">{{ r.temuan }}/{{ r.total }}</td>
+        <td class="text-end">{{ r.persen }}%</td>
+        <td>{{ r.alasan_ml | join(", ") }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9" class="text-center text-secondary">Tidak ada temuan pada periode ini.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>4. Audit Tabel Kritis &amp; Akun Non-Pegawai</h2>
+  <div class="row g-3">
+    <div class="col-7">
+      <table class="table table-bordered table-sm">
+        <thead class="table-light"><tr><th>Tabel</th><th>Kritis</th><th class="text-end">Hapus</th><th class="text-end">Ganti</th><th class="text-end">User</th></tr></thead>
+        <tbody>
+          {% for t in tabel_audit[:15] %}
+          <tr>
+            <td>{{ t.tabel }}</td>
+            <td>{{ "Ya" if t.kritis else "-" }}</td>
+            <td class="text-end">{{ t.hapus }}</td>
+            <td class="text-end">{{ t.ganti }}</td>
+            <td class="text-end">{{ t.jumlah_user }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="text-center text-secondary">Tidak ada aksi ubah/hapus.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="col-5">
+      <table class="table table-bordered table-sm">
+        <thead class="table-light"><tr><th>Akun Non-Pegawai</th><th class="text-end">Aktivitas</th><th class="text-end">Hapus</th><th>Terakhir</th></tr></thead>
+        <tbody>
+          {% for n in non_pegawai[:15] %}
+          <tr>
+            <td>{{ n.nik }}</td>
+            <td class="text-end">{{ n.total }}</td>
+            <td class="text-end">{{ n.hapus }}</td>
+            <td>{{ n.terakhir }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-center text-secondary">Tidak ada akun non-pegawai aktif.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <h2>5. Deteksi Konflik Pemisahan Tugas / SoD</h2>
+  <table class="table table-bordered table-sm">
+    <thead class="table-light"><tr><th>Nama</th><th>NIP</th><th>Peran Sensitif</th><th>Konflik SoD</th><th>Terakhir</th></tr></thead>
+    <tbody>
+      {% for s in sod_konflik %}
+      <tr><td>{{ s.nama }}</td><td>{{ s.nik }}</td><td>{{ s.peran | join(", ") }}</td><td>{{ s.konflik | join("; ") }}</td><td>{{ s.terakhir }}</td></tr>
+      {% else %}
+      <tr><td colspan="5" class="text-center text-secondary">Tidak ada konflik pemisahan tugas terdeteksi.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>6. Register Tindakan Perbaikan &amp; Verifikasi Efektivitas Before/After</h2>
+  <table class="table table-bordered table-sm">
+    <thead class="table-light">
+      <tr><th>#</th><th>Petugas / Akun</th><th>Tindakan Perbaikan</th><th>PIC</th><th>Status</th><th>Tgl Selesai</th><th class="text-end">Before (14h)</th><th class="text-end">After (14h)</th><th>Hasil Verifikasi</th></tr>
+    </thead>
+    <tbody>
+      {% for tl in tindak_lanjut %}
+      <tr>
+        <td>{{ tl.id }}</td>
+        <td>{{ tl.nama or "(Umum)" }} {% if tl.nik %}({{ tl.nik }}){% endif %}</td>
+        <td>{{ tl.tindakan }}{% if tl.catatan %}<div class="text-secondary small">{{ tl.catatan }}</div>{% endif %}</td>
+        <td>{{ tl.pic or "-" }}</td>
+        <td>{{ tl.status }}</td>
+        <td>{{ tl.tanggal_selesai or "-" }}</td>
+        <td class="text-end">{{ tl.sebelum if tl.sebelum is not none else "-" }}</td>
+        <td class="text-end">{{ tl.sesudah if tl.sesudah is not none else "-" }}</td>
+        <td>{{ tl.efektivitas }}{% if tl.delta_pct is not none %} ({{ "%+.1f"|format(tl.delta_pct) }}%){% endif %}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9" class="text-center text-secondary">Belum ada catatan tindak lanjut.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="row text-center mt-5 pt-2">
+    <div class="col-4">
+      <div class="small">Disusun oleh,</div>
+      <div class="fw-semibold">Kepala Unit SIMRS / TI</div>
+      <div class="ttd-box"></div>
+      <div>( __________________________ )</div>
+    </div>
+    <div class="col-4">
+      <div class="small">Diverifikasi oleh,</div>
+      <div class="fw-semibold">Ketua kelompok kerja</div>
+      <div class="ttd-box"></div>
+      <div>( __________________________ )</div>
+    </div>
+    <div class="col-4">
+      <div class="small">Mengetahui,</div>
+      <div class="fw-semibold">Direktur Rumah Sakit</div>
+      <div class="ttd-box"></div>
+      <div>( __________________________ )</div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+</body>
+</html>
