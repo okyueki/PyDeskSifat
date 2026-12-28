@@ -1,0 +1,581 @@
+{% extends "core/base.html" %}
+{% set module = "diabetes" %}
+{% set base_qs = "dari=" ~ dari ~ "&sampai=" ~ sampai %}
+{% set filters = base_qs %}
+{% set active = tab %}
+{% set items = [
+  ('triage', 'Daftar pasien', 'bed', kpi.semua_total, 1, ''),
+  ('analitik', 'KPI & bangsal', 'chart', kpi.episode_periode, 2, ''),
+  ('ml', 'Analisa ML', 'check', 0, 3, ''),
+  ('config', 'Kata kunci & diskusi', 'log', 0, 4, '')
+] if siap else [
+  ('config', 'Kata kunci & diskusi', 'log', 0, 1, '')
+] %}
+
+{% block title %}{{ active_name }} | {{ nama_modul }}{% endblock %}
+{% block extra_head %}
+<script defer src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+{% endblock %}
+{% block content %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="module-title">{{ nama_modul }}{% if nama_modul != active_name %} <span class="muted">/</span> {{ active_name }}{% endif %}</h1>
+    <div class="muted" style="font-size:12px">
+      Draf pemantauan rawat inap (bukan alat diagnosis)
+      {% if siap %}
+      <span class="mx-1">|</span> Periode analitik <span class="mono">{{ dari }}</span> s/d <span class="mono">{{ sampai }}</span>
+      <span class="mx-1">|</span> Data ditarik <span class="mono">{{ diperbarui }}</span>
+      {% endif %}
+    </div>
+  </div>
+  {% if siap %}
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="export/csv?{{ base_qs }}&amp;status={{ status }}&amp;bangsal={{ bangsal|urlencode }}&amp;flag={{ flag|urlencode }}">Unduh CSV</a>
+    <a class="btn btn-sm btn-outline-primary" href="?tab=config&amp;{{ base_qs }}">Bahan diskusi medis</a>
+  </div>
+  {% endif %}
+</div>
+
+{% if tab == "config" %}
+<div class="panel mb-3" style="border-color:#d8b065;background:#fffaf0">
+  <div class="panel-body" style="font-size:13px">
+    <strong>Checklist untuk Diskusi Tim Medis / Lab / Farmasi:</strong>
+    Semua kata kunci &amp; ambang batas di bawah ini masih berupa <strong>draf awal</strong> dan bisa diubah langsung di file
+    <code>app/modules/diabetes/config.py</code> (atau via <code>.env</code>).
+    <ol class="mb-0 mt-2 ps-3">
+      <li><strong>Lab:</strong> Pastikan nama pemeriksaan <em>HbA1c</em>, <em>Gula Darah (GDS/GDP/GD2PP)</em>, dan <em>Kreatinin</em> di SIMRS Khanza sudah tercakup kata kuncinya.</li>
+      <li><strong>Obat:</strong> Tambahkan nama dagang/generik insulin, metformin, OAD lain, dan steroid yang dipakai di formularium RS.</li>
+      <li><strong>Ambang klinis:</strong> Konfirmasi batas hipoglikemia, hiperglikemia, target HbA1c, dan batas kreatinin untuk peringatan metformin.</li>
+      <li><strong>Privasi:</strong> Tentukan apakah nama pasien boleh tampil penuh atau harus disamarkan (<code>DIABETES_MASK_NAMA=1</code>).</li>
+      <li><strong>Edukator / review awal:</strong> Bila ada pencatatan konsul edukasi diabetes/gizi di Khanza, catat nama tabelnya untuk menambahkan KPI <em>time to first review</em>.</li>
+    </ol>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="panel h-100">
+      <div class="panel-head"><h2 class="panel-title">Kode ICD-10 &amp; Lab</h2></div>
+      <div class="panel-body" style="font-size:13px">
+        <div class="mb-2"><strong>ICD-10 Diabetes:</strong> <span class="mono">{{ cfg.icd10_diabetes | join(", ") }}</span></div>
+        <div class="mb-2"><strong>ICD-10 Kehamilan:</strong> <span class="mono">{{ cfg.icd10_kehamilan | join(", ") }}</span></div>
+        <hr class="my-2">
+        <div class="mb-2"><strong>Kata kunci HbA1c:</strong> <span class="mono">{{ cfg.lab_hba1c | join(", ") }}</span></div>
+        <div class="mb-2"><strong>Kata kunci Gula Darah:</strong> <span class="mono">{{ cfg.lab_gula | join(", ") }}</span></div>
+        <div><strong>Kata kunci Kreatinin:</strong> <span class="mono">{{ cfg.lab_kreatinin | join(", ") }}</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="panel h-100">
+      <div class="panel-head"><h2 class="panel-title">Ambang Batas Klinis (Draf)</h2></div>
+      <div class="panel-body" style="font-size:13px">
+        <div class="mb-2"><strong>Hipoglikemia:</strong> &lt; <span class="mono">{{ cfg.gula_hipo }}</span> mg/dL</div>
+        <div class="mb-2"><strong>Hiperglikemia:</strong> &ge; <span class="mono">{{ cfg.gula_hiper }}</span> mg/dL</div>
+        <div class="mb-2"><strong>Target HbA1c terkontrol:</strong> &lt; <span class="mono">{{ cfg.hba1c_target }}</span>%</div>
+        <div class="mb-2"><strong>Kandidat DM dari HbA1c:</strong> &ge; <span class="mono">{{ cfg.hba1c_dx }}</span>%</div>
+        <div class="mb-2"><strong>Peringatan metformin + kreatinin:</strong> &ge; <span class="mono">{{ cfg.kreatinin_warn }}</span> mg/dL</div>
+        <hr class="my-2">
+        <div class="mb-1"><strong>Rentang ETL:</strong> <span class="mono">{{ cfg.etl_days }}</span> hari | <strong>Readmisi:</strong> &le; <span class="mono">{{ cfg.readmission_days }}</span> hari</div>
+        <div><strong>Samarkan nama pasien:</strong> <span class="mono">{{ "Ya" if cfg.mask_nama else "Tidak" }}</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12">
+    <div class="panel">
+      <div class="panel-head"><h2 class="panel-title">Kata Kunci Obat (<code>databarang.nama_brng</code>)</h2></div>
+      <div class="panel-body" style="font-size:13px">
+        <div class="mb-2"><strong>Insulin:</strong> <span class="mono">{{ cfg.obat_insulin | join(", ") }}</span></div>
+        <div class="mb-2"><strong>Metformin:</strong> <span class="mono">{{ cfg.obat_metformin | join(", ") }}</span></div>
+        <div class="mb-2"><strong>OAD lain:</strong> <span class="mono">{{ cfg.obat_oad_lain | join(", ") }}</span></div>
+        <div><strong>Steroid:</strong> <span class="mono">{{ cfg.obat_steroid | join(", ") }}</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% elif not siap %}
+<div class="panel panel-body muted">
+  Data surveilans diabetes belum ditarik. Jalankan layanan ETL untuk membuat file parquet di <code>data/diabetes/</code>.
+  Sementara itu, kamu bisa membuka tab <a href="?tab=config">Kata kunci &amp; diskusi</a> untuk meninjau konfigurasi draf bersama petugas medis.
+</div>
+
+{% else %}
+
+<form class="panel p-2 mb-3" method="get">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-2">
+      <label class="form-label mb-1 muted" style="font-size:12px">Dari</label>
+      <input class="form-control form-control-sm mono" type="date" name="dari" value="{{ dari }}" aria-label="Dari">
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label mb-1 muted" style="font-size:12px">Sampai</label>
+      <input class="form-control form-control-sm mono" type="date" name="sampai" value="{{ sampai }}" aria-label="Sampai">
+    </div>
+    {% if tab == "triage" %}
+    <div class="col-6 col-md-2">
+      <label class="form-label mb-1 muted" style="font-size:12px">Status rawat</label>
+      <select class="form-select form-select-sm" name="status">
+        <option value="semua" {% if status == "semua" %}selected{% endif %}>Semua ({{ kpi.semua_total }})</option>
+        <option value="aktif" {% if status == "aktif" %}selected{% endif %}>Belum pulang ({{ kpi.aktif_total }})</option>
+        <option value="pulang" {% if status == "pulang" %}selected{% endif %}>Sudah pulang ({{ kpi.pulang_total }})</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label mb-1 muted" style="font-size:12px">Bangsal</label>
+      <select class="form-select form-select-sm" name="bangsal">
+        <option value="">Semua bangsal</option>
+        {% for b in bangsal_opsi %}
+        <option value="{{ b }}" {% if bangsal == b %}selected{% endif %}>{{ b }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label mb-1 muted" style="font-size:12px">Filter risiko</label>
+      <select class="form-select form-select-sm" name="flag">
+        <option value="">Semua flag</option>
+        {% for k, lbl in flag_label.items() %}
+        <option value="{{ k }}" {% if flag == k %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div class="col-md-2">
+      <button class="btn btn-sm btn-primary w-100">Terapkan</button>
+    </div>
+  </div>
+</form>
+
+{% if etl_errors %}
+<div class="panel panel-body mb-3" style="border-color:#d8b065;background:#fffaf0;font-size:12.5px">
+  <strong class="txt-warn">Sebagian query ETL diabetes gagal:</strong>
+  {% for e in etl_errors %}<span class="mono ms-2">{{ e.table }}</span>{% if not loop.last %},{% endif %}{% endfor %}
+  <span class="muted ms-2">(periksa log layanan <code>etl</code> / nama tabel Khanza)</span>
+</div>
+{% endif %}
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Pasien DM (aktif / pulang)</div>
+    <div class="kpi-val">{{ kpi.aktif_total }} <span class="muted" style="font-size:14px;font-weight:400">/ {{ kpi.pulang_total }}</span></div>
+    <div class="kpi-sub">Belum HbA1c ({% if status == 'aktif' %}aktif{% elif status == 'pulang' %}pulang{% else %}semua{% endif %}): {{ kpi.aktif_belum_hba1c }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Hipo / Hiperglikemia</div>
+    <div class="kpi-val {% if kpi.aktif_hipo > 0 %}txt-danger{% elif kpi.aktif_hiper > 0 %}txt-warn{% else %}txt-ok{% endif %}">
+      {{ kpi.aktif_hipo }} <span class="muted" style="font-size:14px;font-weight:400">/ {{ kpi.aktif_hiper }}</span>
+    </div>
+    <div class="kpi-sub">Metformin+Cr: {{ kpi.aktif_metformin_ginjal }} | Steroid: {{ kpi.aktif_steroid }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">AvLOS &amp; rata-rata billing</div>
+    <div class="kpi-val">{{ kpi.alos_dm }} hr</div>
+    <div class="kpi-sub">Rp {{ "{:,.0f}".format(kpi.rata_billing).replace(",", ".") }} / pasien ({{ kpi.kasus_billed }} billed)</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Readmisi &le; {{ cfg.readmission_days }} hari</div>
+    <div class="kpi-val {% if kpi.readmisi_pct > 15 %}txt-danger{% elif kpi.readmisi_pct > 10 %}txt-warn{% else %}txt-ok{% endif %}">{{ kpi.readmisi_pct }}%</div>
+    <div class="kpi-sub">{{ kpi.jml_readmisi }} / {{ kpi.episode_pulang }} pasien pulang (semua penyebab)</div>
+  </div>
+</div>
+
+{% if tab == "triage" %}
+<div class="d-flex flex-wrap gap-1 mb-2">
+  <a class="btn btn-sm {% if status == 'semua' %}btn-dark{% else %}btn-outline-secondary{% endif %}" href="?tab=triage&amp;{{ base_qs }}&amp;status=semua&amp;bangsal={{ bangsal|urlencode }}&amp;flag={{ flag|urlencode }}">Semua status ({{ kpi.semua_total }})</a>
+  <a class="btn btn-sm {% if status == 'aktif' %}btn-success{% else %}btn-outline-secondary{% endif %}" href="?tab=triage&amp;{{ base_qs }}&amp;status=aktif&amp;bangsal={{ bangsal|urlencode }}&amp;flag={{ flag|urlencode }}">Belum pulang ({{ kpi.aktif_total }})</a>
+  <a class="btn btn-sm {% if status == 'pulang' %}btn-secondary{% else %}btn-outline-secondary{% endif %}" href="?tab=triage&amp;{{ base_qs }}&amp;status=pulang&amp;bangsal={{ bangsal|urlencode }}&amp;flag={{ flag|urlencode }}">Sudah pulang ({{ kpi.pulang_total }})</a>
+</div>
+
+<div class="d-flex flex-wrap gap-1 mb-3">
+  <a class="btn btn-sm {% if not flag %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?tab=triage&amp;{{ base_qs }}&amp;status={{ status }}&amp;bangsal={{ bangsal|urlencode }}">Semua flag ({{ kpi.status_total }})</a>
+  <a class="btn btn-sm {% if flag == 'hipoglikemia' %}btn-danger{% else %}btn-outline-secondary{% endif %}" href="?tab=triage&amp;{{ base_qs }}&amp;status={{ status }}&amp;bangsal={{ bangsal|urlencode }}&amp;flag=hipoglikemia">Hipoglikemia ({{ kpi.aktif_hipo }})</a>
+  <a class="btn btn-sm {% if flag == 'hiperglikemia' %}btn-warning{% else %}btn-outline-secondary{% endif %}" href="?tab=triage&amp;{{ base_qs }}&amp;status={{ status }}&amp;bangsal={{ bangsal|urlencode }}&amp;flag=hiperglikemia">Hiperglikemia ({{ kpi.aktif_hiper }})</a>
+  <a class="btn btn-sm {% if flag == 'belum_hba1c' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?tab=triage&amp;{{ base_qs }}&amp;status={{ status }}&amp;bangsal={{ bangsal|urlencode }}&amp;flag=belum_hba1c">Belum HbA1c ({{ kpi.aktif_belum_hba1c }})</a>
+  <a class="btn btn-sm {% if flag == 'metformin_ginjal' %}btn-danger{% else %}btn-outline-secondary{% endif %}" href="?tab=triage&amp;{{ base_qs }}&amp;status={{ status }}&amp;bangsal={{ bangsal|urlencode }}&amp;flag=metformin_ginjal">Metformin+Cr ({{ kpi.aktif_metformin_ginjal }})</a>
+  <a class="btn btn-sm {% if flag == 'steroid' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?tab=triage&amp;{{ base_qs }}&amp;status={{ status }}&amp;bangsal={{ bangsal|urlencode }}&amp;flag=steroid">Steroid ({{ kpi.aktif_steroid }})</a>
+  <a class="btn btn-sm {% if flag == 'kehamilan' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?tab=triage&amp;{{ base_qs }}&amp;status={{ status }}&amp;bangsal={{ bangsal|urlencode }}&amp;flag=kehamilan">Kehamilan ({{ kpi.aktif_kehamilan }})</a>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Daftar pasien diabetes rawat inap ({% if status == 'aktif' %}belum pulang{% elif status == 'pulang' %}sudah pulang{% else %}semua status{% endif %})</h2>
+    <span class="muted" style="font-size:12px">{{ aktif_rows|length }} pasien ditampilkan</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead>
+        <tr>
+          <th>Pasien</th>
+          <th>Status</th>
+          <th>Bangsal / DPJP</th>
+          <th class="num">Lama</th>
+          <th class="num">Billing</th>
+          <th>Sumber / ICD</th>
+          <th class="num">HbA1c</th>
+          <th class="num">Gula</th>
+          <th class="num">Cr</th>
+          <th>Flag risiko</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in aktif_rows %}
+        <tr>
+          <td>
+            <div style="font-weight:500">{{ p.nm_tampil }}</div>
+            <div class="mono muted" style="font-size:11.5px">{{ p.no_rkm_medis }} | {{ p.jk }} {{ p.umur }} {{ p.stts_umur }}</div>
+          </td>
+          <td class="text-nowrap">
+            {% if p.aktif %}
+            <span class="badge bg-success-lt">Belum pulang</span>
+            {% else %}
+            <span class="badge bg-secondary-lt">Pulang</span>
+            {% endif %}
+            <div class="mono muted" style="font-size:11px">{{ p.tgl_masuk or "-" }}</div>
+          </td>
+          <td>
+            <div>{{ p.nm_bangsal }}</div>
+            <div class="muted" style="font-size:11.5px">{{ p.nm_dokter }}</div>
+          </td>
+          <td class="num mono">{{ p.lama }} hr</td>
+          <td class="num mono text-nowrap">
+            {% if p.billing > 0 %}
+              <div>Rp {{ "{:,.0f}".format(p.billing).replace(",", ".") }}</div>
+              <div class="muted" style="font-size:10.5px">Rp {{ "{:,.0f}".format(p.biaya_per_hari).replace(",", ".") }}/hr</div>
+            {% else %}<span class="muted">-</span>{% endif %}
+          </td>
+          <td>
+            <div style="font-size:12px">{{ p.sumber_dm }}</div>
+            <div class="mono muted" style="font-size:11px">{{ p.icd_dm }}</div>
+          </td>
+          <td class="num mono {% if p.hba1c is none %}muted{% elif p.hba1c >= cfg.hba1c_target %}txt-warn fw-semibold{% else %}txt-ok{% endif %}">
+            {% if p.hba1c is not none %}
+              <div>{{ p.hba1c }}%</div>
+              <div class="muted" style="font-size:10.5px;font-weight:400">{{ p.hba1c_sumber }} {{ p.hba1c_tgl }}</div>
+            {% else %}-{% endif %}
+          </td>
+          <td class="num mono {% if p.gula is none %}muted{% elif p.gula < cfg.gula_hipo %}txt-danger fw-semibold{% elif p.gula >= cfg.gula_hiper %}txt-warn fw-semibold{% endif %}">
+            {% if p.gula is not none %}{{ p.gula }}{% else %}-{% endif %}
+          </td>
+          <td class="num mono {% if p.kreatinin is not none and p.kreatinin >= cfg.kreatinin_warn %}txt-danger fw-semibold{% endif %}">
+            {% if p.kreatinin is not none %}{{ p.kreatinin }}{% else %}-{% endif %}
+          </td>
+          <td>
+            {% for f in p.flags %}
+              <span class="badge {% if f in ('hipoglikemia', 'metformin_ginjal') %}bg-danger-lt{% elif f == 'hiperglikemia' %}bg-warning-lt{% else %}bg-secondary-lt{% endif %} me-1 mb-1">{{ flag_label.get(f, f) }}</span>
+            {% else %}
+              <span class="txt-ok" style="font-size:12px">Terkendali</span>
+            {% endfor %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10" class="text-center muted py-4">Tidak ada pasien diabetes yang cocok dengan filter ini.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab == "ml" %}
+{% if not ml.tersedia %}
+<div class="panel panel-body muted">
+  Analisa ML belum dapat dijalankan: {{ ml.alasan }}
+</div>
+{% else %}
+<div class="panel mb-3" style="border-color:#d8b065;background:#fffaf0;font-size:12.5px">
+  <strong>Model terbaik otomatis:</strong> <span class="mono">{{ ml.model_terbaik }}</span>
+  (ROC-AUC CV {{ ml.n_splits }}-fold: <span class="mono fw-semibold">{{ ml.roc_auc_terbaik }}</span>)
+  pada <span class="mono">{{ ml.n_sampel }}</span> episode DM.
+  Target prediksi: risiko rawat panjang (<code>lama &ge; {{ ml.target_los }} hari</code>, {{ ml.target_pos }} kasus positif).
+  <span class="muted d-block mt-1">Catatan: Skor ML hanya untuk riset &amp; stratifikasi prioritas awal, bukan alat diagnosis klinis. Evaluasi dilakukan dengan out-of-fold cross-validation agar jujur (tidak menghafal data latih).</span>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-5">
+    <div class="panel h-100">
+      <div class="panel-head"><h2 class="panel-title">Benchmark 3 Model (scikit-learn)</h2></div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead><tr><th>Model</th><th class="num">ROC-AUC CV</th><th class="num">Akurasi</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for b in ml.benchmark %}
+            <tr>
+              <td style="font-weight:500">{{ b.model }}</td>
+              <td class="num mono">{{ b.roc_auc }} <span class="muted" style="font-size:11px">&plusmn;{{ b.roc_auc_std }}</span></td>
+              <td class="num mono">{{ b.accuracy_pct }}%</td>
+              <td>{% if b.terpilih %}<span class="badge bg-success-lt">Dipakai</span>{% else %}<span class="muted" style="font-size:11.5px">Pembanding</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-7">
+    <div class="panel h-100">
+      <div class="panel-head"><h2 class="panel-title">Faktor Paling Berpengaruh (Permutation Importance)</h2></div>
+      <div class="panel-body">
+        <div id="chart-ml-imp" style="height:220px"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  {% for k in ml.klaster %}
+  <div class="col-md-4">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <h2 class="panel-title">{{ k.nama }}</h2>
+        <span class="mono muted" style="font-size:12px">{{ k.jumlah }} ({{ k.porsi_pct }}%)</span>
+      </div>
+      <div class="panel-body" style="font-size:12.5px">
+        <div class="d-flex justify-content-between mb-1"><span class="muted">Rata-rata lama rawat</span><span class="mono fw-semibold">{{ k.rata_lama }} hr</span></div>
+        <div class="d-flex justify-content-between mb-1"><span class="muted">Rata-rata umur</span><span class="mono">{{ k.rata_umur }} th</span></div>
+        <div class="d-flex justify-content-between mb-1"><span class="muted">Rata-rata gula</span><span class="mono">{% if k.rata_gula is not none %}{{ k.rata_gula }}{% else %}-{% endif %}</span></div>
+        <div class="d-flex justify-content-between mb-1"><span class="muted">Rata-rata kreatinin</span><span class="mono">{% if k.rata_kreatinin is not none %}{{ k.rata_kreatinin }}{% else %}-{% endif %}</span></div>
+        <div class="d-flex justify-content-between mb-1"><span class="muted">Pakai insulin</span><span class="mono">{{ k.pct_insulin }}%</span></div>
+        <div class="d-flex justify-content-between"><span class="muted">Pakai steroid</span><span class="mono">{{ k.pct_steroid }}%</span></div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="panel mb-3">
+  <div class="panel-head">
+    <h2 class="panel-title">Sebaran Profil Pasien (Gula Darah vs Lama Rawat)</h2>
+    <span class="muted" style="font-size:12px">Titik merah = terdeteksi anomali oleh Isolation Forest</span>
+  </div>
+  <div class="panel-body">
+    <div id="chart-ml-scatter" style="height:260px"></div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-7">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <h2 class="panel-title">Top 25 Risiko Rawat Panjang (&ge; {{ ml.target_los }} hari)</h2>
+        <span class="muted" style="font-size:12px">Out-of-fold probability</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead><tr><th>Pasien</th><th>Profil (KMeans)</th><th class="num">Lama</th><th class="num">Gula</th><th class="num">Cr</th><th class="num">Skor ML</th></tr></thead>
+          <tbody>
+            {% for p in ml.prediksi_pasien %}
+            <tr>
+              <td>
+                <div style="font-weight:500">{{ p.nm_tampil }}</div>
+                <div class="mono muted" style="font-size:11px">{{ p.no_rkm_medis }} | {{ p.nm_bangsal }}</div>
+              </td>
+              <td style="font-size:12px">{{ p.klaster }}</td>
+              <td class="num mono">{{ p.lama }} hr</td>
+              <td class="num mono">{% if p.gula is not none %}{{ p.gula }}{% else %}-{% endif %}</td>
+              <td class="num mono">{% if p.kreatinin is not none %}{{ p.kreatinin }}{% else %}-{% endif %}</td>
+              <td class="num mono {% if p.level == 'Tinggi' %}txt-danger fw-semibold{% elif p.level == 'Sedang' %}txt-warn fw-semibold{% else %}txt-ok{% endif %}">{{ p.risiko_pct }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-5">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <h2 class="panel-title">Anomali Ekstrem (Isolation Forest)</h2>
+        <span class="muted" style="font-size:12px">{{ ml.anomali|length }} kasus</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead><tr><th>Pasien</th><th class="num">Gula</th><th class="num">Cr</th><th class="num">Lama</th><th class="num">Skor</th></tr></thead>
+          <tbody>
+            {% for a in ml.anomali %}
+            <tr>
+              <td>
+                <div style="font-weight:500">{{ a.nm_tampil }}</div>
+                <div class="mono muted" style="font-size:11px">{{ a.no_rkm_medis }} | {{ a.nm_bangsal }}</div>
+              </td>
+              <td class="num mono">{% if a.gula is not none %}{{ a.gula }}{% else %}-{% endif %}</td>
+              <td class="num mono">{% if a.kreatinin is not none %}{{ a.kreatinin }}{% else %}-{% endif %}</td>
+              <td class="num mono">{{ a.lama }} hr</td>
+              <td class="num mono txt-danger fw-semibold">{{ a.skor_anomali }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center muted py-4">Tidak ada anomali terdeteksi.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% elif tab == "analitik" %}
+<div class="row g-3">
+  <div class="col-md-5">
+    <div class="panel h-100">
+      <div class="panel-head"><h2 class="panel-title">Sebaran HbA1c pasien diabetes</h2></div>
+      <div class="panel-body">
+        <div id="chart-hba1c" style="height:240px"></div>
+        <div class="muted text-center mt-2" style="font-size:12px">
+          Terkontrol (&lt; {{ cfg.hba1c_target }}%): {{ kpi.hba1c_terkontrol }} |
+          Tinggi: {{ kpi.hba1c_tinggi }} |
+          Belum ada data: {{ kpi.hba1c_kosong }}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-7">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <h2 class="panel-title">Ringkasan per bangsal</h2>
+        <span class="muted" style="font-size:12px">{{ bangsal_rows|length }} bangsal</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead>
+            <tr>
+              <th>Bangsal</th>
+              <th class="num">Aktif</th>
+              <th class="num">Episode</th>
+              <th class="num">AvLOS</th>
+              <th class="num">Belum HbA1c</th>
+              <th class="num">Risiko tinggi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in bangsal_rows %}
+            <tr>
+              <td style="font-weight:500">{{ b.nm_bangsal }}</td>
+              <td class="num mono">{{ b.aktif }}</td>
+              <td class="num mono">{{ b.episode }}</td>
+              <td class="num mono">{{ b.alos }} hr</td>
+              <td class="num mono">{{ b.belum_hba1c }}</td>
+              <td class="num mono {% if b.risiko_tinggi > 0 %}txt-danger fw-semibold{% endif %}">{{ b.risiko_tinggi }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center muted py-4">Belum ada data bangsal pada periode ini.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="panel mt-3">
+  <div class="panel-head">
+    <h2 class="panel-title">Variasi biaya &amp; lama rawat untuk kode ICD-10 DM yang sama</h2>
+    <span class="muted" style="font-size:12px">Total billing periode: Rp {{ "{:,.0f}".format(kpi.total_billing).replace(",", ".") }} ({{ kpi.kasus_billed }} kasus ber-billing)</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead>
+        <tr>
+          <th>ICD-10</th>
+          <th class="num">Kasus</th>
+          <th class="num">Lama (min–rata–max)</th>
+          <th class="num">Biaya Min</th>
+          <th class="num">Biaya Rata-rata</th>
+          <th class="num">Biaya Max</th>
+          <th class="num">Biaya/Hari</th>
+          <th class="num">Rasio Max/Min</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for v in icd_variasi_rows %}
+        <tr>
+          <td class="mono fw-semibold">{{ v.icd }}</td>
+          <td class="num mono">{{ v.kasus }}</td>
+          <td class="num mono">{{ v.los_min }} – {{ v.los_rata }} – {{ v.los_max }} hr</td>
+          <td class="num mono muted">Rp {{ "{:,.0f}".format(v.biaya_min).replace(",", ".") }}</td>
+          <td class="num mono fw-semibold">Rp {{ "{:,.0f}".format(v.biaya_rata).replace(",", ".") }}</td>
+          <td class="num mono txt-warn">Rp {{ "{:,.0f}".format(v.biaya_max).replace(",", ".") }}</td>
+          <td class="num mono">Rp {{ "{:,.0f}".format(v.biaya_per_hari_rata).replace(",", ".") }}</td>
+          <td class="num mono {% if v.rasio_max_min >= 3 %}txt-danger fw-semibold{% elif v.rasio_max_min >= 2 %}txt-warn fw-semibold{% endif %}">{{ v.rasio_max_min }}×</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center muted py-4">Belum ada data billing pada periode ini. Tunggu siklus ETL berikutnya.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if siap and tab == "ml" and ml.tersedia %}
+<script>
+window.addEventListener("load", () => {
+  if (typeof echarts === "undefined") return;
+  const elImp = document.getElementById("chart-ml-imp");
+  if (elImp) {
+    const imp = {{ ml.fitur_penting | tojson }}.slice().reverse();
+    const c1 = echarts.init(elImp);
+    c1.setOption({
+      animation: false,
+      tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+      grid: { left: 150, right: 24, top: 12, bottom: 24 },
+      xAxis: { type: "value", name: "Relatif (%)" },
+      yAxis: { type: "category", data: imp.map(x => x.fitur) },
+      series: [{ type: "bar", barMaxWidth: 18, itemStyle: { color: "#0f6e63" }, data: imp.map(x => x.pct) }]
+    });
+    window.addEventListener("resize", () => c1.resize());
+  }
+  const elSc = document.getElementById("chart-ml-scatter");
+  if (elSc) {
+    const raw = {{ ml.scatter | tojson }};
+    const normal = raw.filter(d => !d.anomali).map(d => ({ name: d.nama, value: d.value, klaster: d.klaster }));
+    const anom = raw.filter(d => d.anomali).map(d => ({ name: d.nama, value: d.value, klaster: d.klaster }));
+    const c2 = echarts.init(elSc);
+    c2.setOption({
+      animation: false,
+      tooltip: {
+        trigger: "item",
+        formatter: p => `${p.data.name}<br/>${p.data.klaster}<br/>Gula: ${p.value[0]} mg/dL | Lama: ${p.value[1]} hr<br/>Cr: ${p.value[2]} | Risiko ML: ${p.value[3]}%`
+      },
+      legend: { top: 0 },
+      grid: { left: 52, right: 24, top: 32, bottom: 32 },
+      xAxis: { type: "value", name: "Gula (mg/dL)", nameLocation: "middle", nameGap: 20 },
+      yAxis: { type: "value", name: "Lama (hari)" },
+      series: [
+        { name: "Normal", type: "scatter", symbolSize: 9, itemStyle: { color: "#0f6e63", opacity: 0.7 }, data: normal },
+        { name: "Anomali (Isolation Forest)", type: "scatter", symbolSize: 12, itemStyle: { color: "#c92a2a" }, data: anom }
+      ]
+    });
+    window.addEventListener("resize", () => c2.resize());
+  }
+});
+</script>
+{% elif siap and tab == "analitik" %}
+<script>
+window.addEventListener("load", () => {
+  if (typeof echarts === "undefined") return;
+  const el = document.getElementById("chart-hba1c");
+  if (!el) return;
+  const c = echarts.init(el);
+  c.setOption({
+    animation: false,
+    tooltip: { trigger: "item" },
+    series: [{
+      type: "pie",
+      radius: ["45%", "72%"],
+      data: [
+        { value: {{ kpi.hba1c_terkontrol }}, name: "Terkontrol (< {{ cfg.hba1c_target }}%)", itemStyle: { color: "#0f6e63" } },
+        { value: {{ kpi.hba1c_tinggi }}, name: "Belum terkontrol", itemStyle: { color: "#9a6700" } },
+        { value: {{ kpi.hba1c_kosong }}, name: "Belum ada HbA1c", itemStyle: { color: "#cbd5e1" } }
+      ]
+    }]
+  });
+  window.addEventListener("resize", () => c.resize());
+});
+</script>
+{% endif %}
+{% endblock %}

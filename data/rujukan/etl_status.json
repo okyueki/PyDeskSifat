@@ -1,0 +1,17 @@
+{
+  "updated": "2026-12-28T19:41:35",
+  "tables": {
+    "sep": {
+      "ok": true,
+      "rows": 0
+    },
+    "rujukan_keluar": {
+      "ok": true,
+      "rows": 0
+    },
+    "surat_kontrol": {
+      "ok": true,
+      "rows": 0
+    }
+  }
+}

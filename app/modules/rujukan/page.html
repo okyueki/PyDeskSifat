@@ -1,0 +1,405 @@
+{% extends "core/base.html" %}
+{% set module = "rujukan" %}
+{% set base_qs = "dari=" ~ dari ~ "&sampai=" ~ sampai %}
+{% set filters = base_qs %}
+{% set active = tab %}
+{% set items = [
+  ('keluar', 'Rujukan keluar', 'supplier', kpi.ruj_total, 1, ''),
+  ('masuk', 'Asal SEP masuk', 'clinic', kpi.sep_total, 2, ''),
+  ('kontrol', 'Kepatuhan kontrol', 'clock', kontrol_kpi.total, 3, '')
+] if siap else [] %}
+
+{% block title %}{{ active_name }} | {{ nama_modul }}{% endblock %}
+{% block extra_head %}
+<script defer src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+{% endblock %}
+{% block content %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="module-title">{{ nama_modul }}{% if nama_modul != active_name %} <span class="muted">/</span> {{ active_name }}{% endif %}</h1>
+    {% if siap %}
+    <div class="muted" style="font-size:12px">
+      Periode <span class="mono">{{ dari }}</span> s/d <span class="mono">{{ sampai }}</span>
+      <span class="mx-1">|</span> Data ditarik <span class="mono">{{ diperbarui }}</span>
+      <span class="mx-1">|</span> Agregasi tanpa identitas pasien
+    </div>
+    {% endif %}
+  </div>
+  {% if siap %}
+  <a class="btn btn-sm btn-outline-secondary" href="export/csv?{{ base_qs }}&amp;tab={{ tab }}&amp;kat={{ kat }}">Unduh CSV</a>
+  {% endif %}
+</div>
+
+{% if not siap %}
+<div class="panel panel-body muted">
+  Data SEP &amp; rujukan belum ditarik. Jalankan layanan ETL untuk membuat file parquet di <code>data/rujukan/</code>.
+</div>
+{% else %}
+
+<form class="panel p-2 mb-3" method="get">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <input type="hidden" name="kat" value="{{ kat }}">
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-3">
+      <label class="form-label mb-1 muted" style="font-size:12px">Dari</label>
+      <input class="form-control form-control-sm mono" type="date" name="dari" value="{{ dari }}" aria-label="Dari">
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label mb-1 muted" style="font-size:12px">Sampai</label>
+      <input class="form-control form-control-sm mono" type="date" name="sampai" value="{{ sampai }}" aria-label="Sampai">
+    </div>
+    <div class="col-md-2">
+      <button class="btn btn-sm btn-primary w-100">Terapkan periode</button>
+    </div>
+  </div>
+</form>
+
+{% if etl_errors %}
+<div class="panel panel-body mb-3" style="border-color:#d8b065;background:#fffaf0;font-size:12.5px">
+  <strong class="txt-warn">Sebagian query ETL rujukan gagal:</strong>
+  {% for e in etl_errors %}<span class="mono ms-2">{{ e.table }}</span>{% if not loop.last %},{% endif %}{% endfor %}
+</div>
+{% endif %}
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total SEP periode</div>
+    <div class="kpi-val">{{ "{:,}".format(kpi.sep_total).replace(",", ".") }}</div>
+    <div class="kpi-sub">Ralan {{ "{:,}".format(kpi.sep_ralan).replace(",", ".") }} | Ranap {{ "{:,}".format(kpi.sep_ranap).replace(",", ".") }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Rujukan keluar BPJS</div>
+    <div class="kpi-val">{{ "{:,}".format(kpi.ruj_total).replace(",", ".") }}</div>
+    <div class="kpi-sub">Rasio terhadap SEP: {{ kpi.rasio_rujuk_pct }}%</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Rujuk lanjut ke RS</div>
+    <div class="kpi-val txt-warn">{{ "{:,}".format(kpi.ruj_rs).replace(",", ".") }}</div>
+    <div class="kpi-sub">Porsi {{ (kpi.ruj_rs / kpi.ruj_total * 100)|round(1) if kpi.ruj_total else 0 }}% dari rujukan keluar</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Rujuk balik / FKTP</div>
+    <div class="kpi-val txt-ok">{{ "{:,}".format(kpi.ruj_fktp).replace(",", ".") }}</div>
+    <div class="kpi-sub">Kembali ke puskesmas/klinik</div>
+  </div>
+</div>
+
+{% if tab == "keluar" %}
+<div class="d-flex flex-wrap gap-1 mb-3">
+  <a class="btn btn-sm {% if not kat %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?tab=keluar&amp;{{ base_qs }}">Semua ({{ kpi.ruj_total }})</a>
+  <a class="btn btn-sm {% if kat == 'rs' %}btn-warning{% else %}btn-outline-secondary{% endif %}" href="?tab=keluar&amp;{{ base_qs }}&amp;kat=rs">Rujuk lanjut RS ({{ kpi.ruj_rs }})</a>
+  <a class="btn btn-sm {% if kat == 'fktp' %}btn-success{% else %}btn-outline-secondary{% endif %}" href="?tab=keluar&amp;{{ base_qs }}&amp;kat=fktp">Rujuk balik / FKTP ({{ kpi.ruj_fktp }})</a>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6">
+    <div class="panel h-100">
+      <div class="panel-head"><h2 class="panel-title">Top faskes tujuan rujukan keluar</h2></div>
+      <div class="panel-body">
+        <div id="chart-tujuan" style="height:260px"></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="panel h-100">
+      <div class="panel-head"><h2 class="panel-title">Tren bulanan SEP vs rujukan keluar</h2></div>
+      <div class="panel-body">
+        <div id="chart-tren-ruj" style="height:260px"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <h2 class="panel-title">Daftar faskes tujuan</h2>
+        <span class="muted" style="font-size:12px">{{ tujuan_rows|length }} teratas</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead><tr><th>Faskes tujuan</th><th>Kategori</th><th class="num">Jumlah</th><th class="num">%</th></tr></thead>
+          <tbody>
+            {% for r in tujuan_rows %}
+            <tr>
+              <td>
+                <div style="font-weight:500">{{ r.faskes }}</div>
+                <div class="muted" style="font-size:11px">{{ r.diag_utama }}</div>
+              </td>
+              <td class="text-nowrap"><span class="badge {% if r.kategori == 'RS / Rujuk Lanjut' %}bg-warning-lt{% else %}bg-success-lt{% endif %}">{{ r.kategori }}</span></td>
+              <td class="num mono fw-semibold">{{ r.jumlah }}</td>
+              <td class="num mono muted">{{ r.porsi_pct }}%</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center muted py-4">Tidak ada data rujukan keluar.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <h2 class="panel-title">Top penyakit (ICD-10) dirujuk keluar</h2>
+        <span class="muted" style="font-size:12px">{{ diag_keluar_rows|length }} teratas</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead><tr><th>Penyakit</th><th>Lari terbanyak ke</th><th class="num">Jumlah</th></tr></thead>
+          <tbody>
+            {% for d in diag_keluar_rows %}
+            <tr>
+              <td>
+                <div class="mono fw-semibold">{{ d.kode }}</div>
+                <div class="muted" style="font-size:11px">{{ d.nama }}</div>
+              </td>
+              <td>
+                <div style="font-size:12px">{{ d.tujuan_utama }}</div>
+                <div class="muted mono" style="font-size:11px">{{ d.tujuan_jumlah }} rujukan</div>
+              </td>
+              <td class="num mono fw-semibold">{{ d.jumlah }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-center muted py-4">Tidak ada data diagnosis rujukan.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Detail pasangan penyakit &rarr; faskes tujuan</h2>
+    <span class="muted" style="font-size:12px">40 kombinasi terbanyak</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead><tr><th>Kode</th><th>Diagnosis rujukan</th><th>Faskes tujuan</th><th>Kategori</th><th class="num">Jumlah</th></tr></thead>
+      <tbody>
+        {% for a in aliran_rows %}
+        <tr>
+          <td class="mono fw-semibold">{{ a.kode }}</td>
+          <td style="font-size:12px">{{ a.nama }}</td>
+          <td style="font-weight:500">{{ a.faskes }}</td>
+          <td class="text-nowrap muted" style="font-size:12px">{{ a.kategori }}</td>
+          <td class="num mono fw-semibold">{{ a.jumlah }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center muted py-4">Belum ada data pasangan penyakit &rarr; faskes.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif tab == "kontrol" %}
+<div class="panel mb-3" style="border-color:#d8b065;background:#fffaf0;font-size:12.5px">
+  <strong>Cara hitung ringan (O(1) di Python, SELECT saja):</strong>
+  Surat kontrol dianggap <strong>balik kontrol</strong> bila <code>no_surat</code> muncul pada <code>bridging_sep.noskdp</code>.
+  Hanya surat kontrol dengan <code>tgl_rencana &le; {{ kontrol_kpi.batas_jatuh_tempo }}</code> (jeda toleransi {{ kontrol_kpi.grace_hari }} hari) yang dihitung jatuh tempo;
+  {{ kontrol_kpi.mendatang }} surat kontrol masih dalam masa tunggu/mendatang.
+  <span class="muted d-block mt-1">Catatan: pasien yang kembali lewat jalur umum/non-BPJS, sudah dirujuk ke RS lain, atau meninggal akan tampak sebagai "tidak balik".</span>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Surat kontrol jatuh tempo</div>
+    <div class="kpi-val">{{ "{:,}".format(kontrol_kpi.total).replace(",", ".") }}</div>
+    <div class="kpi-sub">Mendatang / masa tunggu: {{ kontrol_kpi.mendatang }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Balik kontrol</div>
+    <div class="kpi-val txt-ok">{{ "{:,}".format(kontrol_kpi.balik).replace(",", ".") }}</div>
+    <div class="kpi-sub">Terdeteksi di SEP via <code>noskdp</code></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Tidak balik kontrol</div>
+    <div class="kpi-val txt-danger">{{ "{:,}".format(kontrol_kpi.tidak_balik).replace(",", ".") }}</div>
+    <div class="kpi-sub">Belum muncul SEP kontrol</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Tingkat kepatuhan</div>
+    <div class="kpi-val {% if kontrol_kpi.persen_balik >= 75 %}txt-ok{% elif kontrol_kpi.persen_balik >= 50 %}txt-warn{% else %}txt-danger{% endif %}">{{ kontrol_kpi.persen_balik }}%</div>
+    <div class="kpi-sub">Rasio balik / jatuh tempo</div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="panel h-100">
+      <div class="panel-head"><h2 class="panel-title">Kepatuhan kontrol per poli BPJS</h2></div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead><tr><th>Poli BPJS</th><th class="num">Total</th><th class="num">Balik</th><th class="num">Tidak balik</th><th class="num">%</th></tr></thead>
+          <tbody>
+            {% for p in kontrol_poli_rows %}
+            <tr>
+              <td style="font-weight:500">{{ p.poli }}</td>
+              <td class="num mono">{{ p.total }}</td>
+              <td class="num mono txt-ok">{{ p.balik }}</td>
+              <td class="num mono {% if p.tidak_balik > 0 %}txt-danger fw-semibold{% endif %}">{{ p.tidak_balik }}</td>
+              <td class="num mono">{{ p.persen_balik }}%</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center muted py-4">Belum ada data surat kontrol pada periode ini (atau database lokal tidak berisi tabel <code>bridging_surat_kontrol_bpjs</code>).</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="panel h-100">
+      <div class="panel-head"><h2 class="panel-title">Kepatuhan kontrol per dokter BPJS</h2></div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead><tr><th>Dokter BPJS</th><th class="num">Total</th><th class="num">Balik</th><th class="num">Tidak balik</th><th class="num">%</th></tr></thead>
+          <tbody>
+            {% for d in kontrol_dokter_rows %}
+            <tr>
+              <td>
+                <div style="font-weight:500">{{ d.dokter }}</div>
+                <div class="muted" style="font-size:11px">{{ d.poli }}</div>
+              </td>
+              <td class="num mono">{{ d.total }}</td>
+              <td class="num mono txt-ok">{{ d.balik }}</td>
+              <td class="num mono {% if d.tidak_balik > 0 %}txt-danger fw-semibold{% endif %}">{{ d.tidak_balik }}</td>
+              <td class="num mono">{{ d.persen_balik }}%</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center muted py-4">Belum ada data surat kontrol pada periode ini.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% elif tab == "masuk" %}
+<div class="row g-3">
+  <div class="col-md-5">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <h2 class="panel-title">Top FKTP / asal rujukan masuk</h2>
+        <span class="muted" style="font-size:12px">{{ pengirim_rows|length }} teratas</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead><tr><th>Faskes pengirim</th><th class="num">SEP</th><th class="num">%</th></tr></thead>
+          <tbody>
+            {% for p in pengirim_rows %}
+            <tr>
+              <td style="font-weight:500">{{ p.faskes }}</td>
+              <td class="num mono fw-semibold">{{ p.jumlah }}</td>
+              <td class="num mono muted">{{ p.porsi_pct }}%</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-center muted py-4">Tidak ada data pengirim SEP.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-7">
+    <div class="panel mb-3">
+      <div class="panel-head">
+        <h2 class="panel-title">Top diagnosis awal pada SEP</h2>
+        <span class="muted" style="font-size:12px">{{ diag_masuk_rows|length }} teratas</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead><tr><th>Kode</th><th>Diagnosis</th><th class="num">SEP</th><th class="num">%</th></tr></thead>
+          <tbody>
+            {% for d in diag_masuk_rows %}
+            <tr>
+              <td class="mono fw-semibold">{{ d.kode }}</td>
+              <td style="font-size:12px">{{ d.nama }}</td>
+              <td class="num mono">{{ d.kasus }}</td>
+              <td class="num mono muted">{{ d.porsi_pct }}%</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center muted py-4">Tidak ada data diagnosis awal SEP.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2 class="panel-title">Top poli tujuan SEP</h2></div>
+      <div class="table-responsive">
+        <table class="table table-dense">
+          <thead><tr><th>Poliklinik</th><th class="num">SEP</th><th class="num">%</th></tr></thead>
+          <tbody>
+            {% for p in poli_masuk_rows %}
+            <tr>
+              <td>{{ p.poli }}</td>
+              <td class="num mono">{{ p.jumlah }}</td>
+              <td class="num mono muted">{{ p.porsi_pct }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if siap and tab == "keluar" %}
+<script>
+window.addEventListener("load", () => {
+  if (typeof echarts === "undefined") return;
+  const el1 = document.getElementById("chart-tujuan");
+  const tujuan = {{ tujuan_rows[:8] | tojson }}.slice().reverse();
+  if (el1 && tujuan.length) {
+    const c1 = echarts.init(el1);
+    c1.setOption({
+      animation: false,
+      tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+      grid: { left: 170, right: 24, top: 12, bottom: 24 },
+      xAxis: { type: "value" },
+      yAxis: {
+        type: "category",
+        data: tujuan.map(x => x.faskes.length > 26 ? x.faskes.slice(0, 25) + "…" : x.faskes)
+      },
+      series: [{ type: "bar", barMaxWidth: 18, itemStyle: { color: "#0f6e63" }, data: tujuan.map(x => x.jumlah) }]
+    });
+    window.addEventListener("resize", () => c1.resize());
+  }
+  const el2 = document.getElementById("chart-tren-ruj");
+  const tren = {{ tren_rows | tojson }};
+  if (el2 && tren.length) {
+    const c2 = echarts.init(el2);
+    c2.setOption({
+      animation: false,
+      tooltip: { trigger: "axis" },
+      legend: { top: 0 },
+      grid: { left: 48, right: 48, top: 30, bottom: 24 },
+      xAxis: { type: "category", data: tren.map(x => x.bulan) },
+      yAxis: [
+        { type: "value", name: "SEP" },
+        { type: "value", name: "Rujukan", splitLine: { show: false } }
+      ],
+      series: [
+        { name: "SEP", type: "bar", barMaxWidth: 26, itemStyle: { color: "#1d5f94" }, data: tren.map(x => x.sep) },
+        { name: "Rujukan keluar", type: "line", yAxisIndex: 1, smooth: true, itemStyle: { color: "#9a6700" }, data: tren.map(x => x.rujukan) }
+      ]
+    });
+    window.addEventListener("resize", () => c2.resize());
+  }
+});
+</script>
+{% endif %}
+{% endblock %}

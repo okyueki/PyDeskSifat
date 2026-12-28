@@ -3,6 +3,12 @@ services:
     build: .
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000
     env_file: .env
+    environment:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      NUMEXPR_NUM_THREADS: "1"
+    cpus: "0.75"
     ports: ["5200:8000"]
     volumes: ["./data:/srv/data"]
     restart: unless-stopped
@@ -10,5 +16,10 @@ services:
     build: .
     command: python -m app.core.etl
     env_file: .env
+    environment:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    cpus: "0.75"
     volumes: ["./data:/srv/data"]
     restart: unless-stopped

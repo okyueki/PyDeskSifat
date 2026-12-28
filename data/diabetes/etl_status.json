@@ -1,0 +1,29 @@
+{
+  "updated": "2026-12-28T19:41:34",
+  "tables": {
+    "ranap": {
+      "ok": true,
+      "rows": 8
+    },
+    "diagnosa": {
+      "ok": true,
+      "rows": 0
+    },
+    "lab": {
+      "ok": true,
+      "rows": 0
+    },
+    "obat": {
+      "ok": true,
+      "rows": 0
+    },
+    "hba1c": {
+      "ok": true,
+      "rows": 0
+    },
+    "billing": {
+      "ok": true,
+      "rows": 1
+    }
+  }
+}
