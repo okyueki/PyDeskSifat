@@ -2,13 +2,57 @@
 
     Khanza (SELECT saja) -> etl -> data/*.parquet -> web (FastAPI + Tabler + ECharts)
 
-## Menjalankan
-1. Buat user database: `GRANT SELECT ON sik.* TO 'dashboard_ro'@'IP_SERVER';`
-2. `cp .env.example .env`, lalu isi.
-3. `docker compose up -d --build`
-4. Buka http://SERVER:8000
+## Instalasi & Menjalankan (Docker)
 
-Uji logika: `pip install -r requirements.txt pytest && python -m pytest`
+### Prasyarat
+- Docker dan Docker Compose (v2) sudah terpasang
+- Server dapat mengakses database MySQL/MariaDB SIMRS Khanza
+
+### Langkah Instalasi
+1. **Buat user database read-only** di MySQL/MariaDB Khanza:
+   ```sql
+   CREATE USER 'dashboard_ro'@'IP_SERVER' IDENTIFIED BY 'ganti_password_kuat';
+   GRANT SELECT ON sik.* TO 'dashboard_ro'@'IP_SERVER';
+   FLUSH PRIVILEGES;
+   ```
+   Ganti `IP_SERVER` dengan IP server tempat Docker dijalankan (atau `%` jika sesuai kebijakan jaringan RS).
+
+2. **Siapkan file `.env`** dari template [`.env.example`](.env.example):
+   - Linux/macOS:
+     ```bash
+     cp .env.example .env
+     ```
+   - Windows (PowerShell):
+     ```powershell
+     Copy-Item .env.example .env
+     ```
+   Lalu edit `.env` dan sesuaikan nilainya:
+   - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`: koneksi ke database Khanza
+   - `DASH_USER`, `DASH_PASSWORD`: akun login dashboard
+   - `ETL_DAYS`, `ETL_MINUTES`: rentang hari tarik data dan interval pembaruan (menit)
+
+3. **Build dan jalankan container**:
+   ```bash
+   docker compose up -d --build
+   ```
+   Perintah ini menjalankan 2 layanan:
+   - `web`: dashboard FastAPI di port `5200` (dipetakan ke port `8000` di dalam container)
+   - `etl`: penarik data berkala dari Khanza ke folder `./data`
+
+4. **Buka dashboard** di browser:
+   ```text
+   http://IP_SERVER:5200
+   ```
+   (atau `http://localhost:5200` jika dibuka langsung dari server yang sama).
+
+### Perintah Operasional Docker
+- Cek status container: `docker compose ps`
+- Lihat log web / ETL: `docker compose logs -f web` atau `docker compose logs -f etl`
+- Perbarui setelah ada perubahan kode: `docker compose up -d --build`
+- Hentikan layanan: `docker compose down`
+
+### Uji Logika (opsional)
+`pip install -r requirements.txt pytest && python -m pytest`
 
 ## Menambah dashboard baru
 Buat folder `app/modules/<nama>/` berisi:
