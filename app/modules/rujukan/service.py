@@ -291,8 +291,9 @@ def analisa_kepatuhan_kontrol(sk_rows, sep_rows, dari: date, sampai: date, grace
 
 
 def analisa_petugas_sep(sep_rows, audit_rows, dari: date, sampai: date):
-    """Rekap petugas yang paling banyak cetak, edit, dan hapus SEP."""
-    per_user = defaultdict(lambda: {"cetak_sep": 0, "cetak_log": 0, "edit": 0, "hapus": 0})
+    """Rekap petugas yang paling banyak cetak, edit, dan hapus SEP (tampilkan Nama + NIK bila tersedia)."""
+    per_user = defaultdict(lambda: {"nama": "", "cetak_sep": 0, "cetak_log": 0, "edit": 0, "hapus": 0})
+    kolom_user_lama = bool(sep_rows) and ("user" not in sep_rows[0])
 
     # Cetak SEP dari tabel bridging_sep.user
     for r in sep_rows:
@@ -300,7 +301,10 @@ def analisa_petugas_sep(sep_rows, audit_rows, dari: date, sampai: date):
         if tgl is None or not (dari <= tgl <= sampai):
             continue
         u = str(r.get("user") or "").strip() or "-"
+        nm = str(r.get("nama_petugas") or "").strip()
         per_user[u]["cetak_sep"] += 1
+        if nm and not per_user[u]["nama"]:
+            per_user[u]["nama"] = nm
 
     # Edit / hapus / cetak dari trackersql (tanpa menyimpan SQL mentah)
     for r in (audit_rows or ()):
@@ -308,7 +312,10 @@ def analisa_petugas_sep(sep_rows, audit_rows, dari: date, sampai: date):
         if tgl is None or not (dari <= tgl <= sampai):
             continue
         u = str(r.get("usere") or "").strip() or "-"
+        nm = str(r.get("nama_petugas") or "").strip()
         aksi = str(r.get("aksi") or "").strip()
+        if nm and not per_user[u]["nama"]:
+            per_user[u]["nama"] = nm
         if aksi == "cetak":
             per_user[u]["cetak_log"] += 1
         elif aksi == "edit":
@@ -326,19 +333,21 @@ def analisa_petugas_sep(sep_rows, audit_rows, dari: date, sampai: date):
         total_edit += edit
         total_hapus += hapus
         rasio_ubah = round((edit + hapus) / max(1, cetak) * 100.0, 1) if cetak > 0 else (100.0 if (edit + hapus) > 0 else 0.0)
+        nama_tampil = v["nama"] or u
         rows.append({
             "user": u,
+            "nama": nama_tampil,
             "cetak": cetak,
             "edit": edit,
             "hapus": hapus,
             "total_aksi": cetak + edit + hapus,
             "rasio_ubah_pct": rasio_ubah,
         })
-    rows.sort(key=lambda x: (-(x["hapus"] + x["edit"]), -x["cetak"], x["user"]))
+    rows.sort(key=lambda x: (-(x["hapus"] + x["edit"]), -x["cetak"], x["nama"]))
 
-    top_cetak = sorted(rows, key=lambda x: (-x["cetak"], x["user"]))[:10]
-    top_edit = sorted([r for r in rows if r["edit"] > 0], key=lambda x: (-x["edit"], x["user"]))[:10]
-    top_hapus = sorted([r for r in rows if r["hapus"] > 0], key=lambda x: (-x["hapus"], x["user"]))[:10]
+    top_cetak = sorted(rows, key=lambda x: (-x["cetak"], x["nama"]))[:10]
+    top_edit = sorted([r for r in rows if r["edit"] > 0], key=lambda x: (-x["edit"], x["nama"]))[:10]
+    top_hapus = sorted([r for r in rows if r["hapus"] > 0], key=lambda x: (-x["hapus"], x["nama"]))[:10]
 
     return {
         "petugas_kpi": {
@@ -346,6 +355,7 @@ def analisa_petugas_sep(sep_rows, audit_rows, dari: date, sampai: date):
             "total_edit": total_edit,
             "total_hapus": total_hapus,
             "jml_petugas": len(rows),
+            "perlu_refresh_etl": kolom_user_lama,
         },
         "petugas_rows": rows,
         "petugas_top_cetak": top_cetak,

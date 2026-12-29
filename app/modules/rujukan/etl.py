@@ -14,21 +14,23 @@ def extract(conn, out, days):
     since = date.today() - timedelta(days=rentang)
     st = {}
 
-    # 1. SEP Masuk (Ralan & Ranap) — tanpa PII
+    # 1. SEP Masuk (Ralan & Ranap) — tanpa PII pasien; sertakan nama petugas dari master pegawai
     sep_rows = safe_query(
         conn,
-        """SELECT tglsep,
-                  COALESCE(jnspelayanan, '') jnspelayanan,
-                  COALESCE(nmppkrujukan, '') nmppkrujukan,
-                  COALESCE(diagawal, '') diagawal,
-                  COALESCE(nmdiagnosaawal, '') nmdiagnosaawal,
-                  COALESCE(nmpolitujuan, '') nmpolitujuan,
-                  COALESCE(asal_rujukan, '') asal_rujukan,
-                  COALESCE(klsrawat, '') klsrawat,
-                  COALESCE(noskdp, '') noskdp,
-                  COALESCE(user, '') user_petugas
-           FROM bridging_sep
-           WHERE tglsep >= %s""",
+        """SELECT bs.tglsep,
+                  COALESCE(bs.jnspelayanan, '') jnspelayanan,
+                  COALESCE(bs.nmppkrujukan, '') nmppkrujukan,
+                  COALESCE(bs.diagawal, '') diagawal,
+                  COALESCE(bs.nmdiagnosaawal, '') nmdiagnosaawal,
+                  COALESCE(bs.nmpolitujuan, '') nmpolitujuan,
+                  COALESCE(bs.asal_rujukan, '') asal_rujukan,
+                  COALESCE(bs.klsrawat, '') klsrawat,
+                  COALESCE(bs.noskdp, '') noskdp,
+                  COALESCE(bs.user, '') user_petugas,
+                  COALESCE(pg.nama, '') nama_petugas
+           FROM bridging_sep bs
+           LEFT JOIN pegawai pg ON pg.nik = bs.user
+           WHERE bs.tglsep >= %s""",
         (since,),
         status=st,
         label="sep",
@@ -49,6 +51,7 @@ def extract(conn, out, days):
                     str(r["klsrawat"] or "").strip(),
                     str(r["noskdp"] or "").strip(),
                     str(r["user_petugas"] or "").strip(),
+                    str(r["nama_petugas"] or "").strip(),
                 )
                 for r in sep_rows
             ],
@@ -63,6 +66,7 @@ def extract(conn, out, days):
                 "kls_rawat": pl.Utf8,
                 "noskdp": pl.Utf8,
                 "user": pl.Utf8,
+                "nama_petugas": pl.Utf8,
             },
         )
 
@@ -152,17 +156,19 @@ def extract(conn, out, days):
     # 4. Audit aktivitas cetak/edit/hapus SEP dari trackersql (SELECT saja, tanpa simpan isi sqle/PII)
     audit_rows = safe_query(
         conn,
-        """SELECT tanggal,
-                  COALESCE(usere, '') usere,
+        """SELECT t.tanggal,
+                  COALESCE(t.usere, '') usere,
+                  COALESCE(pg.nama, '') nama_petugas,
                   CASE
-                    WHEN LOWER(sqle) LIKE 'delete%%' THEN 'hapus'
-                    WHEN LOWER(sqle) LIKE 'update%%' THEN 'edit'
-                    WHEN LOWER(sqle) LIKE 'insert%%' THEN 'cetak'
+                    WHEN LOWER(TRIM(t.sqle)) LIKE 'delete%%' THEN 'hapus'
+                    WHEN LOWER(TRIM(t.sqle)) LIKE 'update%%' THEN 'edit'
+                    WHEN LOWER(TRIM(t.sqle)) LIKE 'insert%%' THEN 'cetak'
                     ELSE 'lain'
                   END aksi
-           FROM trackersql
-           WHERE tanggal >= %s
-             AND LOWER(sqle) LIKE '%%bridging_sep%%'""",
+           FROM trackersql t
+           LEFT JOIN pegawai pg ON pg.nik = t.usere
+           WHERE t.tanggal >= %s
+             AND LOWER(t.sqle) LIKE '%%bridging_sep%%'""",
         (since,),
         status=st,
         label="sep_audit",
@@ -175,6 +181,7 @@ def extract(conn, out, days):
                 (
                     tanggal_khanza(r["tanggal"]),
                     str(r["usere"] or "").strip() or "-",
+                    str(r["nama_petugas"] or "").strip(),
                     str(r["aksi"] or "lain"),
                 )
                 for r in audit_rows
@@ -183,6 +190,7 @@ def extract(conn, out, days):
             {
                 "tgl": pl.Date,
                 "usere": pl.Utf8,
+                "nama_petugas": pl.Utf8,
                 "aksi": pl.Utf8,
             },
         )

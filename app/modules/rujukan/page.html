@@ -315,6 +315,12 @@
 </div>
 
 {% elif tab == "petugas" %}
+{% if petugas_kpi.perlu_refresh_etl %}
+<div class="mc-notice mb-3 gsap-rise" style="background:var(--urgent-soft);border-color:#FECACA">
+  <strong style="color:var(--on-urgent-pill)">File <code>data/rujukan/sep.parquet</code> masih format lama (belum ada kolom <code>user</code> &amp; <code>nama_petugas</code>).</strong>
+  Jalankan ulang layanan ETL di server production (<code>docker compose restart etl</code> atau jalankan ETL rujukan sekali) agar Nama + NIK petugas serta log <code>trackersql</code> muncul.
+</div>
+{% endif %}
 <div class="mc-notice mb-3 gsap-rise">
   <strong>Sumber audit petugas SEP (100% SELECT read-only, tanpa menyimpan data pasien):</strong>
   Jumlah <strong>cetak SEP</strong> diambil dari <code>bridging_sep.user</code>, sedangkan aktivitas <strong>edit</strong> (<code>UPDATE</code>) dan <strong>hapus</strong> (<code>DELETE</code>) diambil dari log <code>trackersql</code> yang menyentuh tabel <code>bridging_sep</code>.
@@ -378,7 +384,10 @@
               <span class="mc-row-icon {% if r.hapus > 0 %}mc-icon-danger{% elif r.edit > 0 %}mc-icon-accent{% else %}mc-icon-primary{% endif %}">
                 {{ module_icon("sdm", 15) }}
               </span>
-              <span class="mono" style="font-weight:700;color:var(--on-surface)">{{ r.user }}</span>
+              <div>
+                <div style="font-weight:700;color:var(--on-surface)">{{ r.nama }}</div>
+                {% if r.user != r.nama %}<div class="mono muted" style="font-size:11px">NIK/ID: {{ r.user }}</div>{% endif %}
+              </div>
             </div>
           </td>
           <td class="num mono fw-semibold">{{ r.cetak }}</td>
@@ -485,7 +494,7 @@ window.addEventListener("load", () => {
     legend: { top: 0 },
     grid: { left: 130, right: 24, top: 30, bottom: 24 },
     xAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: "#DCECE6" } } },
-    yAxis: { type: "category", data: rows.map(x => x.user) },
+    yAxis: { type: "category", data: rows.map(x => x.nama) },
     series: [
       { name: "Cetak SEP", type: "bar", barMaxWidth: 14, itemStyle: { color: "#064E3B", borderRadius: [0, 4, 4, 0] }, data: rows.map(x => x.cetak) },
       { name: "Edit SEP", type: "bar", barMaxWidth: 14, itemStyle: { color: "#FACC15", borderRadius: [0, 4, 4, 0] }, data: rows.map(x => x.edit) },

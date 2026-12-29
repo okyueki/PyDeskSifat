@@ -117,9 +117,9 @@ def export_csv(
             w.writerow([row["poli"], row["total"], row["balik"], row["tidak_balik"], row["persen_balik"]])
         nama = f"kepatuhan_kontrol_{ctx['dari']}_{ctx['sampai']}.csv"
     elif tab == "petugas":
-        w.writerow(["Petugas", "Cetak SEP", "Edit SEP", "Hapus SEP", "Total Aksi", "% Edit+Hapus"])
+        w.writerow(["NIK / User ID", "Nama Petugas", "Cetak SEP", "Edit SEP", "Hapus SEP", "Total Aksi", "% Edit+Hapus"])
         for row in ctx.get("petugas_rows", []):
-            w.writerow([row["user"], row["cetak"], row["edit"], row["hapus"], row["total_aksi"], row["rasio_ubah_pct"]])
+            w.writerow([row["user"], row["nama"], row["cetak"], row["edit"], row["hapus"], row["total_aksi"], row["rasio_ubah_pct"]])
         nama = f"audit_petugas_sep_{ctx['dari']}_{ctx['sampai']}.csv"
     else:
         w.writerow(["Kode ICD-10", "Diagnosis Rujukan", "Faskes Tujuan", "Kategori", "Jumlah"])
