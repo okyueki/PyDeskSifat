@@ -25,7 +25,8 @@ def extract(conn, out, days):
                   COALESCE(nmpolitujuan, '') nmpolitujuan,
                   COALESCE(asal_rujukan, '') asal_rujukan,
                   COALESCE(klsrawat, '') klsrawat,
-                  COALESCE(noskdp, '') noskdp
+                  COALESCE(noskdp, '') noskdp,
+                  COALESCE(user, '') user_petugas
            FROM bridging_sep
            WHERE tglsep >= %s""",
         (since,),
@@ -47,6 +48,7 @@ def extract(conn, out, days):
                     str(r["asal_rujukan"] or "").strip(),
                     str(r["klsrawat"] or "").strip(),
                     str(r["noskdp"] or "").strip(),
+                    str(r["user_petugas"] or "").strip(),
                 )
                 for r in sep_rows
             ],
@@ -60,6 +62,7 @@ def extract(conn, out, days):
                 "asal_rujukan": pl.Utf8,
                 "kls_rawat": pl.Utf8,
                 "noskdp": pl.Utf8,
+                "user": pl.Utf8,
             },
         )
 
@@ -143,6 +146,44 @@ def extract(conn, out, days):
                 "nm_poli_bpjs": pl.Utf8,
                 "nm_dokter_bpjs": pl.Utf8,
                 "status_prb": pl.Utf8,
+            },
+        )
+
+    # 4. Audit aktivitas cetak/edit/hapus SEP dari trackersql (SELECT saja, tanpa simpan isi sqle/PII)
+    audit_rows = safe_query(
+        conn,
+        """SELECT tanggal,
+                  COALESCE(usere, '') usere,
+                  CASE
+                    WHEN LOWER(sqle) LIKE 'delete%%' THEN 'hapus'
+                    WHEN LOWER(sqle) LIKE 'update%%' THEN 'edit'
+                    WHEN LOWER(sqle) LIKE 'insert%%' THEN 'cetak'
+                    ELSE 'lain'
+                  END aksi
+           FROM trackersql
+           WHERE tanggal >= %s
+             AND LOWER(sqle) LIKE '%%bridging_sep%%'""",
+        (since,),
+        status=st,
+        label="sep_audit",
+    )
+    if st["sep_audit"]["ok"]:
+        save(
+            out,
+            "sep_audit",
+            [
+                (
+                    tanggal_khanza(r["tanggal"]),
+                    str(r["usere"] or "").strip() or "-",
+                    str(r["aksi"] or "lain"),
+                )
+                for r in audit_rows
+                if r.get("aksi") in ("cetak", "edit", "hapus")
+            ],
+            {
+                "tgl": pl.Date,
+                "usere": pl.Utf8,
+                "aksi": pl.Utf8,
             },
         )
 

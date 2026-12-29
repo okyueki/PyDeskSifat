@@ -1,15 +1,15 @@
 <style>
-.hpp-wash{background:linear-gradient(125deg,#f5f2ff 0%,#eef7ff 55%,#fdf2f8 100%);border:1px solid #e6e3f8;border-radius:14px;padding:20px 22px}
+.hpp-wash{background:linear-gradient(125deg,var(--surface-highlight) 0%,var(--surface) 55%,var(--accent-soft) 100%);border:1px solid var(--outline);border-radius:16px;padding:20px 22px}
 .hpp-eq{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:12px}
-.hpp-term{background:#fff;border:1px solid #e5e8f0;border-radius:12px;padding:10px 14px;min-width:155px}
-.hpp-term .lbl{font-size:11.5px;color:#525e73;margin-bottom:2px}
-.hpp-term .val{font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;color:#1e293b}
-.hpp-term.result{background:#7c5cfc;border-color:#7c5cfc}
-.hpp-term.result .lbl{color:#ede9fe}
+.hpp-term{background:#fff;border:1px solid var(--outline);border-radius:12px;padding:10px 14px;min-width:155px}
+.hpp-term .lbl{font-size:11.5px;color:var(--muted);margin-bottom:2px}
+.hpp-term .val{font-family:var(--font-mono);font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.hpp-term.result{background:var(--primary);border-color:var(--primary)}
+.hpp-term.result .lbl{color:var(--sidebar-muted)}
 .hpp-term.result .val{color:#fff;font-size:18px}
-.hpp-op{font-family:'IBM Plex Mono',monospace;font-size:18px;font-weight:600;color:#64748b}
-.hpp-btn-violet{background:#7c5cfc;border-color:#7c5cfc;color:#fff}
-.hpp-btn-violet:hover{background:#6a48f5;border-color:#6a48f5;color:#fff}
+.hpp-op{font-family:var(--font-mono);font-size:18px;font-weight:600;color:var(--muted)}
+.hpp-btn-violet{background:var(--primary);border-color:var(--primary);color:#fff;border-radius:10px;font-weight:600}
+.hpp-btn-violet:hover{background:var(--primary-soft);border-color:var(--primary-soft);color:#fff}
 </style>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -31,7 +31,7 @@
 </div>
 
 {% if etl_errors %}
-<div class="panel panel-body mb-3" style="border-color:#d8b065;background:#fffaf0;font-size:12.5px">
+<div class="panel panel-body mb-3" style="border-color:var(--accent);background:var(--accent-soft);font-size:12.5px">
   <strong class="txt-warn">Pembaruan gagal untuk</strong>
   {% for e in etl_errors %}<span class="mono ms-2">{{ e.table }}</span>{% if not loop.last %},{% endif %}{% endfor %}
   <span class="muted ms-2">Periksa sumber data sebelum memakai angka untuk pelaporan keuangan.</span>

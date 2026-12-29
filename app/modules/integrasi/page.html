@@ -56,7 +56,7 @@
 {% else %}
 
 {% if etl_errors %}
-<div class="panel panel-body mb-3" style="border-color:#d8b065;background:#fffaf0;font-size:12.5px">
+<div class="panel panel-body mb-3" style="border-color:var(--accent);background:var(--accent-soft);font-size:12.5px">
   <strong class="txt-warn">Sebagian query ETL integrasi gagal:</strong>
   {% for e in etl_errors %}<span class="mono ms-2">{{ e.table }}</span>{% if not loop.last %},{% endif %}{% endfor %}
   <span class="muted ms-2">(periksa log layanan <code>etl</code> / skema tabel Khanza)</span>
@@ -300,19 +300,19 @@ window.addEventListener("load", () => {
   const c = echarts.init(el);
   c.setOption({
     animation: false,
-    textStyle: { fontFamily: "IBM Plex Sans, system-ui, sans-serif", fontSize: 12, color: "#5b6c75" },
+    textStyle: { fontFamily: "Plus Jakarta Sans, system-ui, sans-serif", fontSize: 12, color: "#5A756C" },
     tooltip: { trigger: "axis" },
     legend: { top: 0, itemWidth: 10, itemHeight: 8 },
     grid: { left: 52, right: 64, top: 30, bottom: 24 },
     xAxis: { type: "category", data: data.map(x => x.bulan) },
     yAxis: [
-      { type: "value", name: "Kunjungan", minInterval: 1, splitLine: { lineStyle: { color: "#edf1f3" } } },
+      { type: "value", name: "Kunjungan", minInterval: 1, splitLine: { lineStyle: { color: "#DCECE6" } } },
       { type: "value", name: "Juta Rp", splitLine: { show: false } }
     ],
     series: [
-      { name: "Kunjungan", type: "bar", barMaxWidth: 26, itemStyle: { color: "#0f6e63" }, data: data.map(x => x.kunjungan) },
-      { name: "Billing (jt)", type: "line", yAxisIndex: 1, smooth: true, itemStyle: { color: "#1d5f94" }, data: data.map(x => +(x.billing / 1e6).toFixed(2)) },
-      { name: "Obat (jt)", type: "line", yAxisIndex: 1, smooth: true, itemStyle: { color: "#9a6700" }, data: data.map(x => +(x.obat_nilai / 1e6).toFixed(2)) }
+      { name: "Kunjungan", type: "bar", barMaxWidth: 26, itemStyle: { color: "#064E3B" }, data: data.map(x => x.kunjungan) },
+      { name: "Billing (jt)", type: "line", yAxisIndex: 1, smooth: true, itemStyle: { color: "#0369A1" }, data: data.map(x => +(x.billing / 1e6).toFixed(2)) },
+      { name: "Obat (jt)", type: "line", yAxisIndex: 1, smooth: true, itemStyle: { color: "#D97706" }, data: data.map(x => +(x.obat_nilai / 1e6).toFixed(2)) }
     ]
   });
   window.addEventListener("resize", () => c.resize());

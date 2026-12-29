@@ -6,7 +6,8 @@
 {% set items = [
   ('keluar', 'Rujukan keluar', 'supplier', kpi.ruj_total, 1, ''),
   ('masuk', 'Asal SEP masuk', 'clinic', kpi.sep_total, 2, ''),
-  ('kontrol', 'Kepatuhan kontrol', 'clock', kontrol_kpi.total, 3, '')
+  ('kontrol', 'Kepatuhan kontrol', 'clock', kontrol_kpi.total, 3, ''),
+  ('petugas', 'Audit petugas SEP', 'pemantauan', petugas_kpi.jml_petugas, 4, '')
 ] if siap else [] %}
 
 {% block title %}{{ active_name }} | {{ nama_modul }}{% endblock %}
@@ -15,21 +16,31 @@
 {% endblock %}
 {% block content %}
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<section class="mc-hero gsap-rise">
   <div>
-    <h1 class="module-title">{{ nama_modul }}{% if nama_modul != active_name %} <span class="muted">/</span> {{ active_name }}{% endif %}</h1>
-    {% if siap %}
-    <div class="muted" style="font-size:12px">
-      Periode <span class="mono">{{ dari }}</span> s/d <span class="mono">{{ sampai }}</span>
-      <span class="mx-1">|</span> Data ditarik <span class="mono">{{ diperbarui }}</span>
-      <span class="mx-1">|</span> Agregasi tanpa identitas pasien
+    <div class="mc-eyebrow">
+      {{ module_icon("supplier", 13) }}
+      {% if siap %}{{ "{:,}".format(kpi.sep_total).replace(",", ".") }} SEP &middot; {{ "{:,}".format(kpi.ruj_total).replace(",", ".") }} RUJUKAN KELUAR{% else %}SEP &amp; RUJUKAN BPJS{% endif %}
     </div>
-    {% endif %}
+    <h1 class="mc-title">{{ nama_modul }}{% if nama_modul != active_name %} <span class="muted" style="font-weight:500">/</span> {{ active_name }}{% endif %}</h1>
+    <p class="mc-subtitle">
+      {% if siap %}
+      Periode <span class="mono">{{ dari }}</span> s/d <span class="mono">{{ sampai }}</span>
+      &middot; Data ditarik <span class="mono">{{ diperbarui }}</span>
+      &middot; Agregasi tanpa identitas pasien
+      {% else %}
+      Analisa rujukan keluar, asal SEP masuk, dan kepatuhan balik kontrol BPJS
+      {% endif %}
+    </p>
   </div>
   {% if siap %}
-  <a class="btn btn-sm btn-outline-secondary" href="export/csv?{{ base_qs }}&amp;tab={{ tab }}&amp;kat={{ kat }}">Unduh CSV</a>
+  <div class="mc-actions">
+    <a class="mc-btn-accent" href="export/csv?{{ base_qs }}&amp;tab={{ tab }}&amp;kat={{ kat }}">
+      {{ module_icon("log", 15) }} Unduh CSV
+    </a>
+  </div>
   {% endif %}
-</div>
+</section>
 
 {% if not siap %}
 <div class="panel panel-body muted">
@@ -37,16 +48,16 @@
 </div>
 {% else %}
 
-<form class="panel p-2 mb-3" method="get">
+<form class="mc-filter-bar" method="get">
   <input type="hidden" name="tab" value="{{ tab }}">
   <input type="hidden" name="kat" value="{{ kat }}">
   <div class="row g-2 align-items-end">
     <div class="col-6 col-md-3">
-      <label class="form-label mb-1 muted" style="font-size:12px">Dari</label>
+      <label class="form-label mb-1 muted" style="font-size:11.5px;font-weight:700;text-transform:uppercase">Dari</label>
       <input class="form-control form-control-sm mono" type="date" name="dari" value="{{ dari }}" aria-label="Dari">
     </div>
     <div class="col-6 col-md-3">
-      <label class="form-label mb-1 muted" style="font-size:12px">Sampai</label>
+      <label class="form-label mb-1 muted" style="font-size:11.5px;font-weight:700;text-transform:uppercase">Sampai</label>
       <input class="form-control form-control-sm mono" type="date" name="sampai" value="{{ sampai }}" aria-label="Sampai">
     </div>
     <div class="col-md-2">
@@ -56,67 +67,81 @@
 </form>
 
 {% if etl_errors %}
-<div class="panel panel-body mb-3" style="border-color:#d8b065;background:#fffaf0;font-size:12.5px">
-  <strong class="txt-warn">Sebagian query ETL rujukan gagal:</strong>
+<div class="mc-notice mb-3">
+  <strong>Sebagian query ETL rujukan gagal:</strong>
   {% for e in etl_errors %}<span class="mono ms-2">{{ e.table }}</span>{% if not loop.last %},{% endif %}{% endfor %}
 </div>
 {% endif %}
 
-<div class="kpi-grid">
-  <div class="kpi-card">
-    <div class="kpi-label">Total SEP periode</div>
-    <div class="kpi-val">{{ "{:,}".format(kpi.sep_total).replace(",", ".") }}</div>
-    <div class="kpi-sub">Ralan {{ "{:,}".format(kpi.sep_ralan).replace(",", ".") }} | Ranap {{ "{:,}".format(kpi.sep_ranap).replace(",", ".") }}</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Rujukan keluar BPJS</div>
-    <div class="kpi-val">{{ "{:,}".format(kpi.ruj_total).replace(",", ".") }}</div>
-    <div class="kpi-sub">Rasio terhadap SEP: {{ kpi.rasio_rujuk_pct }}%</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Rujuk lanjut ke RS</div>
-    <div class="kpi-val txt-warn">{{ "{:,}".format(kpi.ruj_rs).replace(",", ".") }}</div>
-    <div class="kpi-sub">Porsi {{ (kpi.ruj_rs / kpi.ruj_total * 100)|round(1) if kpi.ruj_total else 0 }}% dari rujukan keluar</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Rujuk balik / FKTP</div>
-    <div class="kpi-val txt-ok">{{ "{:,}".format(kpi.ruj_fktp).replace(",", ".") }}</div>
-    <div class="kpi-sub">Kembali ke puskesmas/klinik</div>
-  </div>
-</div>
+<!-- SIGNATURE MEDICARE COLORED KPI CARDS -->
+<section class="mc-stats" aria-label="Ringkasan Metrik SEP dan Rujukan">
+  <article class="mc-stat mc-stat-primary gsap-rise">
+    <div class="mc-stat-head">
+      <span class="mc-stat-label">Total SEP Periode</span>
+      <span class="mc-stat-icon">{{ module_icon("clinic", 18) }}</span>
+    </div>
+    <div class="mc-stat-val">{{ "{:,}".format(kpi.sep_total).replace(",", ".") }}</div>
+    <div class="mc-stat-sub">Ralan {{ "{:,}".format(kpi.sep_ralan).replace(",", ".") }} &middot; Ranap {{ "{:,}".format(kpi.sep_ranap).replace(",", ".") }}</div>
+  </article>
+
+  <article class="mc-stat mc-stat-accent gsap-rise">
+    <div class="mc-stat-head">
+      <span class="mc-stat-label">Rujukan Keluar BPJS</span>
+      <span class="mc-stat-icon">{{ module_icon("supplier", 18) }}</span>
+    </div>
+    <div class="mc-stat-val">{{ "{:,}".format(kpi.ruj_total).replace(",", ".") }}</div>
+    <div class="mc-stat-sub">Rasio terhadap SEP: {{ kpi.rasio_rujuk_pct }}%</div>
+  </article>
+
+  <article class="mc-stat mc-stat-blue gsap-rise">
+    <div class="mc-stat-head">
+      <span class="mc-stat-label">Rujuk Lanjut ke RS</span>
+      <span class="mc-stat-icon">{{ module_icon("bed", 18) }}</span>
+    </div>
+    <div class="mc-stat-val">{{ "{:,}".format(kpi.ruj_rs).replace(",", ".") }}</div>
+    <div class="mc-stat-sub">{{ (kpi.ruj_rs / kpi.ruj_total * 100)|round(1) if kpi.ruj_total else 0 }}% dari rujukan keluar</div>
+  </article>
+
+  <article class="mc-stat mc-stat-green gsap-rise">
+    <div class="mc-stat-head">
+      <span class="mc-stat-label">Rujuk Balik / FKTP</span>
+      <span class="mc-stat-icon">{{ module_icon("check", 18) }}</span>
+    </div>
+    <div class="mc-stat-val">{{ "{:,}".format(kpi.ruj_fktp).replace(",", ".") }}</div>
+    <div class="mc-stat-sub">Kembali ke puskesmas/klinik</div>
+  </article>
+</section>
 
 {% if tab == "keluar" %}
-<div class="d-flex flex-wrap gap-1 mb-3">
-  <a class="btn btn-sm {% if not kat %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?tab=keluar&amp;{{ base_qs }}">Semua ({{ kpi.ruj_total }})</a>
-  <a class="btn btn-sm {% if kat == 'rs' %}btn-warning{% else %}btn-outline-secondary{% endif %}" href="?tab=keluar&amp;{{ base_qs }}&amp;kat=rs">Rujuk lanjut RS ({{ kpi.ruj_rs }})</a>
-  <a class="btn btn-sm {% if kat == 'fktp' %}btn-success{% else %}btn-outline-secondary{% endif %}" href="?tab=keluar&amp;{{ base_qs }}&amp;kat=fktp">Rujuk balik / FKTP ({{ kpi.ruj_fktp }})</a>
-</div>
-
-<div class="row g-3 mb-3">
-  <div class="col-md-6">
-    <div class="panel h-100">
-      <div class="panel-head"><h2 class="panel-title">Top faskes tujuan rujukan keluar</h2></div>
-      <div class="panel-body">
-        <div id="chart-tujuan" style="height:260px"></div>
-      </div>
-    </div>
-  </div>
-  <div class="col-md-6">
-    <div class="panel h-100">
-      <div class="panel-head"><h2 class="panel-title">Tren bulanan SEP vs rujukan keluar</h2></div>
-      <div class="panel-body">
-        <div id="chart-tren-ruj" style="height:260px"></div>
-      </div>
-    </div>
+<div class="mb-3">
+  <div class="mc-pill-group" role="tablist" aria-label="Kategori rujukan">
+    <a class="mc-pill-link {% if not kat %}is-active{% endif %}" href="?tab=keluar&amp;{{ base_qs }}">Semua ({{ kpi.ruj_total }})</a>
+    <a class="mc-pill-link {% if kat == 'rs' %}is-active-warn{% endif %}" href="?tab=keluar&amp;{{ base_qs }}&amp;kat=rs">Rujuk lanjut RS ({{ kpi.ruj_rs }})</a>
+    <a class="mc-pill-link {% if kat == 'fktp' %}is-active-ok{% endif %}" href="?tab=keluar&amp;{{ base_qs }}&amp;kat=fktp">Rujuk balik / FKTP ({{ kpi.ruj_fktp }})</a>
   </div>
 </div>
 
 <div class="row g-3 mb-3">
   <div class="col-md-6">
-    <div class="panel h-100">
+    <div class="panel h-100 gsap-rise">
+      <div class="panel-head"><h2 class="mc-sec-title">{{ module_icon("supplier", 15) }} Top Faskes Tujuan Rujukan Keluar</h2></div>
+      <div class="panel-body"><div id="chart-tujuan" style="height:260px"></div></div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="panel h-100 gsap-rise">
+      <div class="panel-head"><h2 class="mc-sec-title">{{ module_icon("chart", 15) }} Tren Bulanan SEP vs Rujukan Keluar</h2></div>
+      <div class="panel-body"><div id="chart-tren-ruj" style="height:260px"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6">
+    <div class="panel h-100 gsap-rise">
       <div class="panel-head">
-        <h2 class="panel-title">Daftar faskes tujuan</h2>
-        <span class="muted" style="font-size:12px">{{ tujuan_rows|length }} teratas</span>
+        <h2 class="mc-sec-title">{{ module_icon("clinic", 15) }} Daftar Faskes Tujuan</h2>
+        <span class="mc-pill mc-pill-primary">{{ tujuan_rows|length }} teratas</span>
       </div>
       <div class="table-responsive">
         <table class="table table-dense">
@@ -125,10 +150,17 @@
             {% for r in tujuan_rows %}
             <tr>
               <td>
-                <div style="font-weight:500">{{ r.faskes }}</div>
-                <div class="muted" style="font-size:11px">{{ r.diag_utama }}</div>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="mc-row-icon {% if r.kategori == 'RS / Rujuk Lanjut' %}mc-icon-accent{% else %}mc-icon-green{% endif %}">
+                    {{ module_icon("clinic", 15) }}
+                  </span>
+                  <div>
+                    <div style="font-weight:700">{{ r.faskes }}</div>
+                    <div class="muted" style="font-size:11px">{{ r.diag_utama }}</div>
+                  </div>
+                </div>
               </td>
-              <td class="text-nowrap"><span class="badge {% if r.kategori == 'RS / Rujuk Lanjut' %}bg-warning-lt{% else %}bg-success-lt{% endif %}">{{ r.kategori }}</span></td>
+              <td class="text-nowrap"><span class="mc-pill {% if r.kategori == 'RS / Rujuk Lanjut' %}mc-pill-warn{% else %}mc-pill-green{% endif %}">{{ r.kategori }}</span></td>
               <td class="num mono fw-semibold">{{ r.jumlah }}</td>
               <td class="num mono muted">{{ r.porsi_pct }}%</td>
             </tr>
@@ -142,10 +174,10 @@
   </div>
 
   <div class="col-md-6">
-    <div class="panel h-100">
+    <div class="panel h-100 gsap-rise">
       <div class="panel-head">
-        <h2 class="panel-title">Top penyakit (ICD-10) dirujuk keluar</h2>
-        <span class="muted" style="font-size:12px">{{ diag_keluar_rows|length }} teratas</span>
+        <h2 class="mc-sec-title">{{ module_icon("ringkasan", 15) }} Top Penyakit (ICD-10) Dirujuk Keluar</h2>
+        <span class="mc-pill mc-pill-primary">{{ diag_keluar_rows|length }} teratas</span>
       </div>
       <div class="table-responsive">
         <table class="table table-dense">
@@ -154,11 +186,11 @@
             {% for d in diag_keluar_rows %}
             <tr>
               <td>
-                <div class="mono fw-semibold">{{ d.kode }}</div>
-                <div class="muted" style="font-size:11px">{{ d.nama }}</div>
+                <span class="mc-pill mc-pill-teal mono">{{ d.kode }}</span>
+                <div class="muted mt-1" style="font-size:11px">{{ d.nama }}</div>
               </td>
               <td>
-                <div style="font-size:12px">{{ d.tujuan_utama }}</div>
+                <div style="font-size:12px;font-weight:600">{{ d.tujuan_utama }}</div>
                 <div class="muted mono" style="font-size:11px">{{ d.tujuan_jumlah }} rujukan</div>
               </td>
               <td class="num mono fw-semibold">{{ d.jumlah }}</td>
@@ -173,10 +205,10 @@
   </div>
 </div>
 
-<div class="panel">
+<div class="panel gsap-rise">
   <div class="panel-head">
-    <h2 class="panel-title">Detail pasangan penyakit &rarr; faskes tujuan</h2>
-    <span class="muted" style="font-size:12px">40 kombinasi terbanyak</span>
+    <h2 class="mc-sec-title">{{ module_icon("integrasi", 15) }} Detail Pasangan Penyakit &rarr; Faskes Tujuan</h2>
+    <span class="mc-pill mc-pill-muted">40 kombinasi terbanyak</span>
   </div>
   <div class="table-responsive">
     <table class="table table-dense">
@@ -184,10 +216,10 @@
       <tbody>
         {% for a in aliran_rows %}
         <tr>
-          <td class="mono fw-semibold">{{ a.kode }}</td>
+          <td><span class="mc-pill mc-pill-blue mono">{{ a.kode }}</span></td>
           <td style="font-size:12px">{{ a.nama }}</td>
-          <td style="font-weight:500">{{ a.faskes }}</td>
-          <td class="text-nowrap muted" style="font-size:12px">{{ a.kategori }}</td>
+          <td style="font-weight:600">{{ a.faskes }}</td>
+          <td class="text-nowrap"><span class="mc-pill {% if a.kategori == 'RS / Rujuk Lanjut' %}mc-pill-warn{% else %}mc-pill-green{% endif %}">{{ a.kategori }}</span></td>
           <td class="num mono fw-semibold">{{ a.jumlah }}</td>
         </tr>
         {% else %}
@@ -199,55 +231,55 @@
 </div>
 
 {% elif tab == "kontrol" %}
-<div class="panel mb-3" style="border-color:#d8b065;background:#fffaf0;font-size:12.5px">
-  <strong>Cara hitung ringan (O(1) di Python, SELECT saja):</strong>
+<div class="mc-notice mb-3 gsap-rise">
+  <strong>Pencocokan ringan (O(1) di Python, SELECT saja):</strong>
   Surat kontrol dianggap <strong>balik kontrol</strong> bila <code>no_surat</code> muncul pada <code>bridging_sep.noskdp</code>.
-  Hanya surat kontrol dengan <code>tgl_rencana &le; {{ kontrol_kpi.batas_jatuh_tempo }}</code> (jeda toleransi {{ kontrol_kpi.grace_hari }} hari) yang dihitung jatuh tempo;
-  {{ kontrol_kpi.mendatang }} surat kontrol masih dalam masa tunggu/mendatang.
+  Jatuh tempo: <code>tgl_rencana &le; {{ kontrol_kpi.batas_jatuh_tempo }}</code> (toleransi {{ kontrol_kpi.grace_hari }} hari);
+  {{ kontrol_kpi.mendatang }} surat kontrol masih masa tunggu.
   <span class="muted d-block mt-1">Catatan: pasien yang kembali lewat jalur umum/non-BPJS, sudah dirujuk ke RS lain, atau meninggal akan tampak sebagai "tidak balik".</span>
 </div>
 
-<div class="kpi-grid">
-  <div class="kpi-card">
-    <div class="kpi-label">Surat kontrol jatuh tempo</div>
-    <div class="kpi-val">{{ "{:,}".format(kontrol_kpi.total).replace(",", ".") }}</div>
-    <div class="kpi-sub">Mendatang / masa tunggu: {{ kontrol_kpi.mendatang }}</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Balik kontrol</div>
-    <div class="kpi-val txt-ok">{{ "{:,}".format(kontrol_kpi.balik).replace(",", ".") }}</div>
-    <div class="kpi-sub">Terdeteksi di SEP via <code>noskdp</code></div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Tidak balik kontrol</div>
-    <div class="kpi-val txt-danger">{{ "{:,}".format(kontrol_kpi.tidak_balik).replace(",", ".") }}</div>
-    <div class="kpi-sub">Belum muncul SEP kontrol</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Tingkat kepatuhan</div>
-    <div class="kpi-val {% if kontrol_kpi.persen_balik >= 75 %}txt-ok{% elif kontrol_kpi.persen_balik >= 50 %}txt-warn{% else %}txt-danger{% endif %}">{{ kontrol_kpi.persen_balik }}%</div>
-    <div class="kpi-sub">Rasio balik / jatuh tempo</div>
-  </div>
-</div>
+<section class="mc-stats" aria-label="KPI Kepatuhan Kontrol">
+  <article class="mc-stat mc-stat-primary gsap-rise">
+    <div class="mc-stat-head"><span class="mc-stat-label">Jatuh Tempo</span><span class="mc-stat-icon">{{ module_icon("clock", 18) }}</span></div>
+    <div class="mc-stat-val">{{ "{:,}".format(kontrol_kpi.total).replace(",", ".") }}</div>
+    <div class="mc-stat-sub">Masa tunggu: {{ kontrol_kpi.mendatang }}</div>
+  </article>
+  <article class="mc-stat mc-stat-green gsap-rise">
+    <div class="mc-stat-head"><span class="mc-stat-label">Balik Kontrol</span><span class="mc-stat-icon">{{ module_icon("check", 18) }}</span></div>
+    <div class="mc-stat-val">{{ "{:,}".format(kontrol_kpi.balik).replace(",", ".") }}</div>
+    <div class="mc-stat-sub">Terdeteksi via <code>noskdp</code></div>
+  </article>
+  <article class="mc-stat mc-stat-card gsap-rise">
+    <div class="mc-stat-head"><span class="mc-stat-label">Tidak Balik</span><span class="mc-stat-icon" style="color:var(--urgent)">{{ module_icon("ringkasan", 18) }}</span></div>
+    <div class="mc-stat-val" style="color:var(--on-urgent-pill)">{{ "{:,}".format(kontrol_kpi.tidak_balik).replace(",", ".") }}</div>
+    <div class="mc-stat-sub">Belum muncul SEP kontrol</div>
+  </article>
+  <article class="mc-stat mc-stat-accent gsap-rise">
+    <div class="mc-stat-head"><span class="mc-stat-label">Kepatuhan</span><span class="mc-stat-icon">{{ module_icon("chart", 18) }}</span></div>
+    <div class="mc-stat-val">{{ kontrol_kpi.persen_balik }}<span style="font-size:18px">%</span></div>
+    <div class="mc-stat-sub">Rasio balik / jatuh tempo</div>
+  </article>
+</section>
 
 <div class="row g-3">
   <div class="col-md-6">
-    <div class="panel h-100">
-      <div class="panel-head"><h2 class="panel-title">Kepatuhan kontrol per poli BPJS</h2></div>
+    <div class="panel h-100 gsap-rise">
+      <div class="panel-head"><h2 class="mc-sec-title">{{ module_icon("clinic", 15) }} Kepatuhan per Poli BPJS</h2></div>
       <div class="table-responsive">
         <table class="table table-dense">
           <thead><tr><th>Poli BPJS</th><th class="num">Total</th><th class="num">Balik</th><th class="num">Tidak balik</th><th class="num">%</th></tr></thead>
           <tbody>
             {% for p in kontrol_poli_rows %}
             <tr>
-              <td style="font-weight:500">{{ p.poli }}</td>
+              <td style="font-weight:700">{{ p.poli }}</td>
               <td class="num mono">{{ p.total }}</td>
               <td class="num mono txt-ok">{{ p.balik }}</td>
               <td class="num mono {% if p.tidak_balik > 0 %}txt-danger fw-semibold{% endif %}">{{ p.tidak_balik }}</td>
-              <td class="num mono">{{ p.persen_balik }}%</td>
+              <td class="num"><span class="mc-pill {% if p.persen_balik >= 75 %}mc-pill-green{% elif p.persen_balik >= 50 %}mc-pill-warn{% else %}mc-pill-danger{% endif %}">{{ p.persen_balik }}%</span></td>
             </tr>
             {% else %}
-            <tr><td colspan="5" class="text-center muted py-4">Belum ada data surat kontrol pada periode ini (atau database lokal tidak berisi tabel <code>bridging_surat_kontrol_bpjs</code>).</td></tr>
+            <tr><td colspan="5" class="text-center muted py-4">Belum ada data surat kontrol pada periode ini (atau database lokal kosong).</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -255,8 +287,8 @@
     </div>
   </div>
   <div class="col-md-6">
-    <div class="panel h-100">
-      <div class="panel-head"><h2 class="panel-title">Kepatuhan kontrol per dokter BPJS</h2></div>
+    <div class="panel h-100 gsap-rise">
+      <div class="panel-head"><h2 class="mc-sec-title">{{ module_icon("doctor", 15) }} Kepatuhan per Dokter BPJS</h2></div>
       <div class="table-responsive">
         <table class="table table-dense">
           <thead><tr><th>Dokter BPJS</th><th class="num">Total</th><th class="num">Balik</th><th class="num">Tidak balik</th><th class="num">%</th></tr></thead>
@@ -264,13 +296,13 @@
             {% for d in kontrol_dokter_rows %}
             <tr>
               <td>
-                <div style="font-weight:500">{{ d.dokter }}</div>
+                <div style="font-weight:700">{{ d.dokter }}</div>
                 <div class="muted" style="font-size:11px">{{ d.poli }}</div>
               </td>
               <td class="num mono">{{ d.total }}</td>
               <td class="num mono txt-ok">{{ d.balik }}</td>
               <td class="num mono {% if d.tidak_balik > 0 %}txt-danger fw-semibold{% endif %}">{{ d.tidak_balik }}</td>
-              <td class="num mono">{{ d.persen_balik }}%</td>
+              <td class="num"><span class="mc-pill {% if d.persen_balik >= 75 %}mc-pill-green{% elif d.persen_balik >= 50 %}mc-pill-warn{% else %}mc-pill-danger{% endif %}">{{ d.persen_balik }}%</span></td>
             </tr>
             {% else %}
             <tr><td colspan="5" class="text-center muted py-4">Belum ada data surat kontrol pada periode ini.</td></tr>
@@ -282,13 +314,94 @@
   </div>
 </div>
 
+{% elif tab == "petugas" %}
+<div class="mc-notice mb-3 gsap-rise">
+  <strong>Sumber audit petugas SEP (100% SELECT read-only, tanpa menyimpan data pasien):</strong>
+  Jumlah <strong>cetak SEP</strong> diambil dari <code>bridging_sep.user</code>, sedangkan aktivitas <strong>edit</strong> (<code>UPDATE</code>) dan <strong>hapus</strong> (<code>DELETE</code>) diambil dari log <code>trackersql</code> yang menyentuh tabel <code>bridging_sep</code>.
+</div>
+
+<section class="mc-stats" aria-label="KPI Audit Petugas SEP">
+  <article class="mc-stat mc-stat-primary gsap-rise">
+    <div class="mc-stat-head"><span class="mc-stat-label">Total Cetak SEP</span><span class="mc-stat-icon">{{ module_icon("log", 18) }}</span></div>
+    <div class="mc-stat-val">{{ "{:,}".format(petugas_kpi.total_cetak).replace(",", ".") }}</div>
+    <div class="mc-stat-sub">Dari <code>bridging_sep.user</code></div>
+  </article>
+  <article class="mc-stat mc-stat-accent gsap-rise">
+    <div class="mc-stat-head"><span class="mc-stat-label">Edit SEP (UPDATE)</span><span class="mc-stat-icon">{{ module_icon("check", 18) }}</span></div>
+    <div class="mc-stat-val">{{ "{:,}".format(petugas_kpi.total_edit).replace(",", ".") }}</div>
+    <div class="mc-stat-sub">Tercatat di <code>trackersql</code></div>
+  </article>
+  <article class="mc-stat mc-stat-card gsap-rise">
+    <div class="mc-stat-head"><span class="mc-stat-label">Hapus SEP (DELETE)</span><span class="mc-stat-icon" style="color:var(--urgent)">{{ module_icon("ringkasan", 18) }}</span></div>
+    <div class="mc-stat-val" style="color:var(--on-urgent-pill)">{{ "{:,}".format(petugas_kpi.total_hapus).replace(",", ".") }}</div>
+    <div class="mc-stat-sub">Tercatat di <code>trackersql</code></div>
+  </article>
+  <article class="mc-stat mc-stat-blue gsap-rise">
+    <div class="mc-stat-head"><span class="mc-stat-label">Petugas Aktif</span><span class="mc-stat-icon">{{ module_icon("sdm", 18) }}</span></div>
+    <div class="mc-stat-val">{{ petugas_kpi.jml_petugas }}</div>
+    <div class="mc-stat-sub">User unik periode ini</div>
+  </article>
+</section>
+
+<div class="panel mb-3 gsap-rise">
+  <div class="panel-head">
+    <h2 class="mc-sec-title">{{ module_icon("chart", 15) }} Perbandingan Cetak vs Edit &amp; Hapus SEP per Petugas</h2>
+    <span class="mc-pill mc-pill-primary">10 teratas</span>
+  </div>
+  <div class="panel-body">
+    <div id="chart-petugas-sep" style="height:260px"></div>
+  </div>
+</div>
+
+<div class="panel gsap-rise">
+  <div class="panel-head">
+    <h2 class="mc-sec-title">{{ module_icon("sdm", 15) }} Rekap Lengkap Petugas Cetak, Edit &amp; Hapus SEP</h2>
+    <span class="mc-pill mc-pill-primary">{{ petugas_rows|length }} petugas</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dense">
+      <thead>
+        <tr>
+          <th>Petugas (User ID)</th>
+          <th class="num">Cetak SEP</th>
+          <th class="num">Edit SEP</th>
+          <th class="num">Hapus SEP</th>
+          <th class="num">Total Aksi</th>
+          <th class="num">% Edit+Hapus</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in petugas_rows %}
+        <tr class="{% if r.hapus > 0 or r.rasio_ubah_pct >= 20 %}mc-row-urgent{% endif %}">
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <span class="mc-row-icon {% if r.hapus > 0 %}mc-icon-danger{% elif r.edit > 0 %}mc-icon-accent{% else %}mc-icon-primary{% endif %}">
+                {{ module_icon("sdm", 15) }}
+              </span>
+              <span class="mono" style="font-weight:700;color:var(--on-surface)">{{ r.user }}</span>
+            </div>
+          </td>
+          <td class="num mono fw-semibold">{{ r.cetak }}</td>
+          <td class="num">{% if r.edit > 0 %}<span class="mc-pill mc-pill-warn">{{ r.edit }}</span>{% else %}<span class="muted">0</span>{% endif %}</td>
+          <td class="num">{% if r.hapus > 0 %}<span class="mc-pill mc-pill-danger">{{ r.hapus }}</span>{% else %}<span class="muted">0</span>{% endif %}</td>
+          <td class="num mono">{{ r.total_aksi }}</td>
+          <td class="num"><span class="mc-pill {% if r.rasio_ubah_pct >= 20 %}mc-pill-danger{% elif r.rasio_ubah_pct > 0 %}mc-pill-warn{% else %}mc-pill-green{% endif %}">{{ r.rasio_ubah_pct }}%</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center muted py-5">Belum ada aktivitas petugas SEP pada periode ini.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
 {% elif tab == "masuk" %}
 <div class="row g-3">
   <div class="col-md-5">
-    <div class="panel h-100">
+    <div class="panel h-100 gsap-rise">
       <div class="panel-head">
-        <h2 class="panel-title">Top FKTP / asal rujukan masuk</h2>
-        <span class="muted" style="font-size:12px">{{ pengirim_rows|length }} teratas</span>
+        <h2 class="mc-sec-title">{{ module_icon("clinic", 15) }} Top FKTP Asal Rujukan Masuk</h2>
+        <span class="mc-pill mc-pill-primary">{{ pengirim_rows|length }} teratas</span>
       </div>
       <div class="table-responsive">
         <table class="table table-dense">
@@ -296,9 +409,9 @@
           <tbody>
             {% for p in pengirim_rows %}
             <tr>
-              <td style="font-weight:500">{{ p.faskes }}</td>
+              <td style="font-weight:600">{{ p.faskes }}</td>
               <td class="num mono fw-semibold">{{ p.jumlah }}</td>
-              <td class="num mono muted">{{ p.porsi_pct }}%</td>
+              <td class="num"><span class="mc-pill mc-pill-teal">{{ p.porsi_pct }}%</span></td>
             </tr>
             {% else %}
             <tr><td colspan="3" class="text-center muted py-4">Tidak ada data pengirim SEP.</td></tr>
@@ -309,10 +422,10 @@
     </div>
   </div>
   <div class="col-md-7">
-    <div class="panel mb-3">
+    <div class="panel mb-3 gsap-rise">
       <div class="panel-head">
-        <h2 class="panel-title">Top diagnosis awal pada SEP</h2>
-        <span class="muted" style="font-size:12px">{{ diag_masuk_rows|length }} teratas</span>
+        <h2 class="mc-sec-title">{{ module_icon("ringkasan", 15) }} Top Diagnosis Awal SEP</h2>
+        <span class="mc-pill mc-pill-primary">{{ diag_masuk_rows|length }} teratas</span>
       </div>
       <div class="table-responsive">
         <table class="table table-dense">
@@ -320,7 +433,7 @@
           <tbody>
             {% for d in diag_masuk_rows %}
             <tr>
-              <td class="mono fw-semibold">{{ d.kode }}</td>
+              <td><span class="mc-pill mc-pill-blue mono">{{ d.kode }}</span></td>
               <td style="font-size:12px">{{ d.nama }}</td>
               <td class="num mono">{{ d.kasus }}</td>
               <td class="num mono muted">{{ d.porsi_pct }}%</td>
@@ -332,15 +445,15 @@
         </table>
       </div>
     </div>
-    <div class="panel">
-      <div class="panel-head"><h2 class="panel-title">Top poli tujuan SEP</h2></div>
+    <div class="panel gsap-rise">
+      <div class="panel-head"><h2 class="mc-sec-title">{{ module_icon("doctor", 15) }} Top Poli Tujuan SEP</h2></div>
       <div class="table-responsive">
         <table class="table table-dense">
           <thead><tr><th>Poliklinik</th><th class="num">SEP</th><th class="num">%</th></tr></thead>
           <tbody>
             {% for p in poli_masuk_rows %}
             <tr>
-              <td>{{ p.poli }}</td>
+              <td style="font-weight:600">{{ p.poli }}</td>
               <td class="num mono">{{ p.jumlah }}</td>
               <td class="num mono muted">{{ p.porsi_pct }}%</td>
             </tr>
@@ -357,7 +470,32 @@
 {% endblock %}
 
 {% block extra_scripts %}
-{% if siap and tab == "keluar" %}
+{% if siap and tab == "petugas" %}
+<script>
+window.addEventListener("load", () => {
+  if (typeof echarts === "undefined") return;
+  const el = document.getElementById("chart-petugas-sep");
+  const rows = {{ petugas_rows[:10] | tojson }}.slice().reverse();
+  if (!el || !rows.length) return;
+  const c = echarts.init(el);
+  c.setOption({
+    animation: false,
+    textStyle: { fontFamily: "Plus Jakarta Sans, sans-serif", color: "#5A756C" },
+    tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+    legend: { top: 0 },
+    grid: { left: 130, right: 24, top: 30, bottom: 24 },
+    xAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: "#DCECE6" } } },
+    yAxis: { type: "category", data: rows.map(x => x.user) },
+    series: [
+      { name: "Cetak SEP", type: "bar", barMaxWidth: 14, itemStyle: { color: "#064E3B", borderRadius: [0, 4, 4, 0] }, data: rows.map(x => x.cetak) },
+      { name: "Edit SEP", type: "bar", barMaxWidth: 14, itemStyle: { color: "#FACC15", borderRadius: [0, 4, 4, 0] }, data: rows.map(x => x.edit) },
+      { name: "Hapus SEP", type: "bar", barMaxWidth: 14, itemStyle: { color: "#DC2626", borderRadius: [0, 4, 4, 0] }, data: rows.map(x => x.hapus) }
+    ]
+  });
+  window.addEventListener("resize", () => c.resize());
+});
+</script>
+{% elif siap and tab == "keluar" %}
 <script>
 window.addEventListener("load", () => {
   if (typeof echarts === "undefined") return;
@@ -367,14 +505,15 @@ window.addEventListener("load", () => {
     const c1 = echarts.init(el1);
     c1.setOption({
       animation: false,
+      textStyle: { fontFamily: "Plus Jakarta Sans, sans-serif", color: "#5A756C" },
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
       grid: { left: 170, right: 24, top: 12, bottom: 24 },
-      xAxis: { type: "value" },
+      xAxis: { type: "value", splitLine: { lineStyle: { color: "#DCECE6" } } },
       yAxis: {
         type: "category",
         data: tujuan.map(x => x.faskes.length > 26 ? x.faskes.slice(0, 25) + "…" : x.faskes)
       },
-      series: [{ type: "bar", barMaxWidth: 18, itemStyle: { color: "#0f6e63" }, data: tujuan.map(x => x.jumlah) }]
+      series: [{ type: "bar", barMaxWidth: 18, itemStyle: { color: "#064E3B", borderRadius: [0, 6, 6, 0] }, data: tujuan.map(x => x.jumlah) }]
     });
     window.addEventListener("resize", () => c1.resize());
   }
@@ -384,17 +523,18 @@ window.addEventListener("load", () => {
     const c2 = echarts.init(el2);
     c2.setOption({
       animation: false,
+      textStyle: { fontFamily: "Plus Jakarta Sans, sans-serif", color: "#5A756C" },
       tooltip: { trigger: "axis" },
       legend: { top: 0 },
       grid: { left: 48, right: 48, top: 30, bottom: 24 },
       xAxis: { type: "category", data: tren.map(x => x.bulan) },
       yAxis: [
-        { type: "value", name: "SEP" },
+        { type: "value", name: "SEP", splitLine: { lineStyle: { color: "#DCECE6" } } },
         { type: "value", name: "Rujukan", splitLine: { show: false } }
       ],
       series: [
-        { name: "SEP", type: "bar", barMaxWidth: 26, itemStyle: { color: "#1d5f94" }, data: tren.map(x => x.sep) },
-        { name: "Rujukan keluar", type: "line", yAxisIndex: 1, smooth: true, itemStyle: { color: "#9a6700" }, data: tren.map(x => x.rujukan) }
+        { name: "SEP", type: "bar", barMaxWidth: 26, itemStyle: { color: "#064E3B", borderRadius: [6, 6, 0, 0] }, data: tren.map(x => x.sep) },
+        { name: "Rujukan keluar", type: "line", yAxisIndex: 1, smooth: true, lineStyle: { width: 3 }, itemStyle: { color: "#FACC15" }, data: tren.map(x => x.rujukan) }
       ]
     });
     window.addEventListener("resize", () => c2.resize());

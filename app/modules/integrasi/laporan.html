@@ -5,16 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Laporan Integrasi Klinis &amp; Non-Klinis | Dashboard SIMRS</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0/dist/css/tabler.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap">
 <style>
-  body { background: #fff; color: #162126; }
+  :root { --tblr-primary: #064E3B; --tblr-primary-rgb: 6, 78, 59; }
+  body { background: #fff; color: #0F2922; font-family: "Plus Jakarta Sans", system-ui, sans-serif; }
   .wrap { max-width: 1050px; margin: 0 auto; padding: 24px; }
-  h2 { margin-top: 22px; border-bottom: 2px solid #0f6e63; padding-bottom: 4px; font-size: 1rem; color: #0f6e63; }
-  table { font-size: 0.84rem; }
+  h1 { font-weight: 800; letter-spacing: -0.02em; color: #0F2922; }
+  h2 { margin-top: 22px; border-bottom: 2px solid #064E3B; padding-bottom: 5px; font-size: 1rem; font-weight: 700; color: #064E3B; }
+  table { font-size: 0.84rem; border-color: #DCECE6 !important; }
+  table thead th { background: #EFF7F4 !important; color: #0F2922; font-weight: 700; }
+  .mono { font-family: "Geist Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .btn-primary { background: #064E3B; border-color: #064E3B; border-radius: 10px; font-weight: 600; }
+  .btn-primary:hover { background: #0B5E48; border-color: #0B5E48; }
+  .btn-outline-secondary { border-color: #DCECE6; border-radius: 10px; color: #0F2922; }
   .ttd-box { height: 68px; }
   @media print {
     .no-print { display: none !important; }
     .wrap { max-width: 100%; padding: 0; }
     h2 { page-break-after: avoid; }
+    table { page-break-inside: auto; }
     tr { page-break-inside: avoid; }
   }
 </style>

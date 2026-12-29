@@ -71,7 +71,7 @@
 {% else %}
 
 {% if etl_errors %}
-<div class="panel panel-body mb-3" style="border-color:#d8b065;background:#fffaf0;font-size:12.5px">
+<div class="panel panel-body mb-3" style="border-color:var(--accent);background:var(--accent-soft);font-size:12.5px">
   <strong class="txt-warn">Sebagian query ETL pemantauan gagal:</strong>
   {% for e in etl_errors %}<span class="mono ms-2">{{ e.table }}</span>{% if not loop.last %},{% endif %}{% endfor %}
   <span class="muted ms-2">(periksa log layanan <code>etl</code> / skema tabel Khanza)</span>
@@ -125,7 +125,7 @@
         </div>
         <div class="mb-2">
           {% for label, nilai in p.metrik %}
-          <div class="d-flex justify-content-between py-1" style="border-bottom:1px solid #edf1f3;font-size:12.5px">
+          <div class="d-flex justify-content-between py-1" style="border-bottom:1px solid #DCECE6;font-size:12.5px">
             <span class="muted">{{ label }}</span>
             <strong class="num">{{ nilai }}</strong>
           </div>
@@ -547,7 +547,7 @@ window.addEventListener("load", () => {
   if (typeof echarts === "undefined") return;
   const charts = [];
   const activeTab = {{ tab | tojson }};
-  const baseFont = { fontFamily: "IBM Plex Sans, system-ui, sans-serif", fontSize: 12, color: "#5b6c75" };
+  const baseFont = { fontFamily: "Plus Jakarta Sans, system-ui, sans-serif", fontSize: 12, color: "#5A756C" };
 
   if (activeTab === "ringkasan") {
     const topData = {{ top_petugas | tojson }};
@@ -559,7 +559,7 @@ window.addEventListener("load", () => {
         textStyle: baseFont,
         tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
         grid: { left: 165, right: 20, top: 8, bottom: 24 },
-        xAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: "#edf1f3" } } },
+        xAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: "#DCECE6" } } },
         yAxis: { type: "category", data: topData.map(x => x.label), axisLabel: { width: 155, overflow: "truncate" } },
         series: [{
           name: "Skor risiko",
@@ -567,7 +567,7 @@ window.addEventListener("load", () => {
           barMaxWidth: 18,
           data: topData.map(x => ({
             value: x.skor_risiko,
-            itemStyle: { color: x.level === "Tinggi" ? "#b42318" : (x.level === "Sedang" ? "#a66a00" : "#0f6e63") }
+            itemStyle: { color: x.level === "Tinggi" ? "#DC2626" : (x.level === "Sedang" ? "#D97706" : "#064E3B") }
           }))
         }]
       });
@@ -595,7 +595,7 @@ window.addEventListener("load", () => {
         grid: { left: 42, right: 42, top: 30, bottom: 24 },
         xAxis: { type: "category", data: trenData.map(x => x.bulan) },
         yAxis: [
-          { type: "value", max: 100, axisLabel: { formatter: "{value}%" }, splitLine: { lineStyle: { color: "#edf1f3" } } },
+          { type: "value", max: 100, axisLabel: { formatter: "{value}%" }, splitLine: { lineStyle: { color: "#DCECE6" } } },
           { type: "value", minInterval: 1, splitLine: { show: false } }
         ],
         series: [
@@ -604,8 +604,8 @@ window.addEventListener("load", () => {
             type: "line",
             smooth: true,
             symbolSize: 5,
-            itemStyle: { color: "#0f6e63" },
-            areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: "rgba(15,110,99,0.16)" }, { offset: 1, color: "rgba(15,110,99,0)" }]) },
+            itemStyle: { color: "#064E3B" },
+            areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: "rgba(6,78,59,0.16)" }, { offset: 1, color: "rgba(6,78,59,0)" }]) },
             data: trenData.map(x => x.persen_tidak_tertib)
           },
           {
@@ -613,7 +613,7 @@ window.addEventListener("load", () => {
             type: "line",
             smooth: true,
             symbolSize: 5,
-            itemStyle: { color: "#1d5f94" },
+            itemStyle: { color: "#0369A1" },
             data: trenData.map(x => x.persen_data_kurang)
           },
           {
@@ -622,7 +622,7 @@ window.addEventListener("load", () => {
             yAxisIndex: 1,
             symbolSize: 4,
             lineStyle: { type: "dashed" },
-            itemStyle: { color: "#b42318" },
+            itemStyle: { color: "#DC2626" },
             data: trenData.map(x => x.hapus)
           }
         ]
@@ -634,23 +634,23 @@ window.addEventListener("load", () => {
     const elScatter = document.getElementById("chart-scatter");
     if (elScatter && scatterData.length) {
       const c = echarts.init(elScatter);
-      const warna = { Tinggi: "#b42318", Sedang: "#a66a00", Rendah: "#0f6e63" };
+      const warna = { Tinggi: "#DC2626", Sedang: "#D97706", Rendah: "#064E3B" };
       c.setOption({
         animation: false,
         textStyle: baseFont,
         tooltip: {
           formatter: p => {
             const d = p.data;
-            return `<strong>${d.nama}</strong> (${d.nik || "-"})<br/>Rasio: ${d.value[0]}% | Anomali: ${d.value[1]}<br/>Temuan: ${d.value[2]} | Risiko: ${d.value[3]}<br/><span style="color:#5b6c75">${d.alasan}</span>`;
+            return `<strong>${d.nama}</strong> (${d.nik || "-"})<br/>Rasio: ${d.value[0]}% | Anomali: ${d.value[1]}<br/>Temuan: ${d.value[2]} | Risiko: ${d.value[3]}<br/><span style="color:#5A756C">${d.alasan}</span>`;
           }
         },
         grid: { left: 46, right: 16, top: 14, bottom: 34 },
-        xAxis: { type: "value", name: "Rasio (%)", nameLocation: "middle", nameGap: 22, max: 100, splitLine: { lineStyle: { color: "#edf1f3" } } },
-        yAxis: { type: "value", name: "Anomali", max: 100, splitLine: { lineStyle: { color: "#edf1f3" } } },
+        xAxis: { type: "value", name: "Rasio (%)", nameLocation: "middle", nameGap: 22, max: 100, splitLine: { lineStyle: { color: "#DCECE6" } } },
+        yAxis: { type: "value", name: "Anomali", max: 100, splitLine: { lineStyle: { color: "#DCECE6" } } },
         series: [{
           type: "scatter",
           symbolSize: d => Math.max(8, Math.min(28, 7 + Math.sqrt(d[2]) * 3.5)),
-          data: scatterData.map(x => ({ ...x, itemStyle: { color: warna[x.level] || "#0f6e63", opacity: 0.85 } }))
+          data: scatterData.map(x => ({ ...x, itemStyle: { color: warna[x.level] || "#064E3B", opacity: 0.85 } }))
         }]
       });
       charts.push(c);
@@ -671,7 +671,7 @@ window.addEventListener("load", () => {
         yAxis: { type: "category", data: heat.hari },
         visualMap: {
           min: 0, max: heat.max, orient: "horizontal", left: "center", bottom: 0, itemHeight: 8,
-          inRange: { color: ["#eef4f3", "#c9973b", "#b42318"] }
+          inRange: { color: ["#EFF7F4", "#D1FAE5", "#15803D", "#064E3B"] }
         },
         series: [{ type: "heatmap", data: heat.data }]
       });

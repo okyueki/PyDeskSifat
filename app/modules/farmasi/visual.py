@@ -8,9 +8,9 @@ def ikhtisar(stok, pemakaian, hari_ini=None):
     """Satu nilai per tanggal. Hari tanpa catatan tidak dihitung sebagai nol."""
     status = Counter(status_stok_master(float(r["stok"] or 0), r.get("stok_min")) for r in stok)
     warna = [
-        ("Normal", "Normal", "#078878"), ("Kosong", "Kosong", "#e36852"),
-        ("Anomali", "Negatif", "#a33356"), ("Menipis", "Menipis", "#eaa531"),
-        ("Unknown", "Tanpa minimum", "#8993a8"),
+        ("Normal", "Normal", "#064E3B"), ("Kosong", "Kosong", "#DC2626"),
+        ("Anomali", "Negatif", "#B91C1C"), ("Menipis", "Menipis", "#FACC15"),
+        ("Unknown", "Tanpa minimum", "#94A3B8"),
     ]
     bagian = []
     awal = 0

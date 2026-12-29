@@ -288,3 +288,67 @@ def analisa_kepatuhan_kontrol(sk_rows, sep_rows, dari: date, sampai: date, grace
         "kontrol_poli_rows": poli_rows[:20],
         "kontrol_dokter_rows": dokter_rows[:20],
     }
+
+
+def analisa_petugas_sep(sep_rows, audit_rows, dari: date, sampai: date):
+    """Rekap petugas yang paling banyak cetak, edit, dan hapus SEP."""
+    per_user = defaultdict(lambda: {"cetak_sep": 0, "cetak_log": 0, "edit": 0, "hapus": 0})
+
+    # Cetak SEP dari tabel bridging_sep.user
+    for r in sep_rows:
+        tgl = r.get("tgl")
+        if tgl is None or not (dari <= tgl <= sampai):
+            continue
+        u = str(r.get("user") or "").strip() or "-"
+        per_user[u]["cetak_sep"] += 1
+
+    # Edit / hapus / cetak dari trackersql (tanpa menyimpan SQL mentah)
+    for r in (audit_rows or ()):
+        tgl = r.get("tgl")
+        if tgl is None or not (dari <= tgl <= sampai):
+            continue
+        u = str(r.get("usere") or "").strip() or "-"
+        aksi = str(r.get("aksi") or "").strip()
+        if aksi == "cetak":
+            per_user[u]["cetak_log"] += 1
+        elif aksi == "edit":
+            per_user[u]["edit"] += 1
+        elif aksi == "hapus":
+            per_user[u]["hapus"] += 1
+
+    rows = []
+    total_cetak = total_edit = total_hapus = 0
+    for u, v in per_user.items():
+        cetak = v["cetak_sep"] if v["cetak_sep"] > 0 else v["cetak_log"]
+        edit = v["edit"]
+        hapus = v["hapus"]
+        total_cetak += cetak
+        total_edit += edit
+        total_hapus += hapus
+        rasio_ubah = round((edit + hapus) / max(1, cetak) * 100.0, 1) if cetak > 0 else (100.0 if (edit + hapus) > 0 else 0.0)
+        rows.append({
+            "user": u,
+            "cetak": cetak,
+            "edit": edit,
+            "hapus": hapus,
+            "total_aksi": cetak + edit + hapus,
+            "rasio_ubah_pct": rasio_ubah,
+        })
+    rows.sort(key=lambda x: (-(x["hapus"] + x["edit"]), -x["cetak"], x["user"]))
+
+    top_cetak = sorted(rows, key=lambda x: (-x["cetak"], x["user"]))[:10]
+    top_edit = sorted([r for r in rows if r["edit"] > 0], key=lambda x: (-x["edit"], x["user"]))[:10]
+    top_hapus = sorted([r for r in rows if r["hapus"] > 0], key=lambda x: (-x["hapus"], x["user"]))[:10]
+
+    return {
+        "petugas_kpi": {
+            "total_cetak": total_cetak,
+            "total_edit": total_edit,
+            "total_hapus": total_hapus,
+            "jml_petugas": len(rows),
+        },
+        "petugas_rows": rows,
+        "petugas_top_cetak": top_cetak,
+        "petugas_top_edit": top_edit,
+        "petugas_top_hapus": top_hapus,
+    }

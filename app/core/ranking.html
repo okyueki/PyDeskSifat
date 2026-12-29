@@ -7,11 +7,11 @@
   {% for r in urut[:5] %}
   <div style="margin-top:12px">
     <div class="d-flex justify-content-between gap-2" style="font-size:13px">
-      <span style="overflow-wrap:anywhere;min-width:0">{{ r[label] if r[label] and r[label] != "-" else "Tanpa nama" }}</span>
-      <strong class="num">{{ satuan }}{{ "{:,.0f}".format(r[angka]).replace(",", ".") }}</strong>
+      <span style="overflow-wrap:anywhere;min-width:0;font-weight:500">{{ r[label] if r[label] and r[label] != "-" else "Tanpa nama" }}</span>
+      <strong class="num mono">{{ satuan }}{{ "{:,.0f}".format(r[angka]).replace(",", ".") }}</strong>
     </div>
-    <div style="background:#edf2f7;border-radius:5px;margin-top:4px" aria-hidden="true">
-      <div style="height:8px;border-radius:5px;background:#108779;width:{{ 100*r[angka]/urut[0][angka] }}%"></div>
+    <div style="background:var(--surface-subtle);border-radius:999px;margin-top:5px;overflow:hidden" aria-hidden="true">
+      <div style="height:8px;border-radius:999px;background:linear-gradient(90deg,var(--primary),var(--chart-teal));width:{{ 100*r[angka]/urut[0][angka] }}%"></div>
     </div>
   </div>
   {% endfor %}

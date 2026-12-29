@@ -22,7 +22,7 @@
 ] if kpi is defined else [] %}
 {% block extra_head %}
 <style>
-.farmasi { --muted:#525e73; --warn:#945106; --danger:#b42332; }
+.farmasi { --muted:var(--on-surface-muted); --warn:var(--on-accent-soft); --danger:var(--on-urgent-pill); }
 .farmasi .kpi-val { overflow-wrap:anywhere; }
 .farmasi .kpi-val.txt-danger { color:var(--danger); }
 .farmasi .kpi-val.txt-warn { color:var(--warn); }
@@ -32,13 +32,13 @@
 .farmasi .table-responsive { max-height:65vh; overflow:auto; }
 .farmasi .table-dense .num { text-align:right; white-space:nowrap; }
 .farmasi .table-dense td { padding:10px 14px; }
-.farmasi .table-dense tbody tr:nth-child(even):not(:hover) { background:#f7f9fc; }
-.farmasi .table-dense tbody tr:hover { background:#eef1ff; }
+.farmasi .table-dense tbody tr:nth-child(even):not(:hover) { background:#F9FCFB; }
+.farmasi .table-dense tbody tr:hover { background:var(--surface-highlight); }
 .farmasi .pager { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:12px 16px; font-size:13px; font-variant-numeric:tabular-nums; }
 .farmasi .pager span { margin-right:auto; }
-.farmasi a:focus-visible { outline:2px solid #4845b8; outline-offset:2px; }
+.farmasi a:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
 .farmasi .btn.btn-sm{padding:7px 11px}
-.farmasi .ed-note{background:#fff6e6;border-left:3px solid #d29632;padding:9px 12px;border-radius:4px;font-size:13px;margin-bottom:12px}
+.farmasi .ed-note{background:var(--accent-soft);border-left:3px solid var(--accent);color:var(--on-accent-soft);padding:10px 13px;border-radius:8px;font-size:13px;margin-bottom:12px}
 </style>
 {% endblock %}
 {% block content %}
@@ -82,7 +82,7 @@
 {% else %}
 
 {% if etl_errors %}
-<div class="panel panel-body mb-3" style="border-color:#d8b065;background:#fffaf0;font-size:12.5px">
+<div class="panel panel-body mb-3" style="border-color:var(--accent);background:var(--accent-soft);font-size:12.5px">
   <strong class="txt-warn">Pembaruan gagal untuk</strong>
   {% for e in etl_errors %}<span class="mono ms-2">{{ e.table }}</span>{% if not loop.last %},{% endif %}{% endfor %}
   <span class="muted ms-2">Data terkait mungkin lama atau belum tersedia. Angka nol belum dapat dikonfirmasi.</span>

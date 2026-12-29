@@ -6,255 +6,359 @@
 <title>Masuk | SIMRS Analytics</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600&display=swap">
 <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
 <style>
+  :root {
+    --primary: #064E3B;
+    --primary-soft: #0B5E48;
+    --primary-container: #D1FAE5;
+    --accent: #FACC15;
+    --on-accent: #064E3B;
+    --surface: #F6FBF9;
+    --surface-card: #FFFFFF;
+    --surface-subtle: #EFF7F4;
+    --on-surface: #0F2922;
+    --muted: #5A756C;
+    --outline: #DCECE6;
+    --sidebar-muted: #B8DDD0;
+    --urgent-soft: #FEF2F2;
+    --urgent-pill: #FEE2E2;
+    --on-urgent-soft: #991B1B;
+    --font-ui: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
   *, *::before, *::after { box-sizing: border-box; }
   html, body {
     margin: 0;
     min-height: 100%;
-    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-    color: #17181c;
-    background:
-      radial-gradient(640px circle at 14% 16%, rgba(167, 139, 250, 0.24), transparent 55%),
-      radial-gradient(580px circle at 88% 22%, rgba(92, 200, 238, 0.22), transparent 55%),
-      radial-gradient(520px circle at 52% 94%, rgba(249, 168, 212, 0.20), transparent 58%),
-      #f8f9fc;
+    font-family: var(--font-ui);
+    color: var(--on-surface);
+    background: var(--surface);
     -webkit-font-smoothing: antialiased;
   }
-  .page {
+  .layout {
     min-height: 100vh;
     display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px 16px;
+    flex-direction: row;
   }
-  .shell {
-    width: 100%;
-    max-width: 860px;
-    background: #ffffff;
-    border: 1px solid #eceef4;
-    border-radius: 20px;
-    box-shadow: 0 20px 60px rgba(23, 24, 28, 0.06);
-    display: grid;
-    grid-template-columns: 1.05fr 1fr;
-    overflow: hidden;
-  }
-  @media (max-width: 720px) {
-    .shell { grid-template-columns: 1fr; max-width: 420px; }
-    .visual { display: none; }
-  }
-  .visual {
-    padding: 36px;
+  .brand-panel {
+    width: 44%;
+    min-width: 360px;
+    max-width: 560px;
+    background: var(--primary);
+    color: #FFFFFF;
+    border-right: 1px solid var(--primary-soft);
+    padding: 36px 40px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    background:
-      radial-gradient(420px circle at 85% 18%, rgba(167, 139, 250, 0.34), transparent 60%),
-      radial-gradient(360px circle at 12% 82%, rgba(92, 200, 238, 0.26), transparent 60%),
-      linear-gradient(155deg, #fbfaff 0%, #f4f7fc 100%);
-    border-right: 1px solid #eceef4;
+    gap: 28px;
   }
+  .brand-top { display: flex; flex-direction: column; gap: 36px; }
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
-    font-weight: 700;
-    font-size: 15px;
-    letter-spacing: -0.02em;
+    gap: 12px;
   }
   .brand-badge {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
-    color: #fff;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--accent);
+    color: var(--on-accent);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 6px 16px rgba(124, 92, 252, 0.28);
+    flex-shrink: 0;
   }
-  .visual h2 {
-    margin: 0 0 10px;
-    font-size: 24px;
-    line-height: 1.25;
-    letter-spacing: -0.025em;
+  .brand-name {
+    display: block;
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: #FFFFFF;
   }
-  .visual p {
-    margin: 0;
-    font-size: 13.5px;
-    line-height: 1.55;
-    color: #5b6070;
+  .brand-sub {
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--sidebar-muted);
+    margin-top: 2px;
   }
-  .pill-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 22px;
-  }
-  .chip {
-    font-family: "IBM Plex Mono", ui-monospace, monospace;
-    font-size: 11px;
-    font-weight: 500;
-    padding: 4px 10px;
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    align-self: flex-start;
+    padding: 6px 12px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.85);
-    border: 1px solid #e6e8f0;
-    color: #454957;
+    background: var(--primary-soft);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 700;
   }
-  .mini-bars {
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
-    height: 76px;
-    padding: 14px 16px;
-    background: rgba(255, 255, 255, 0.72);
-    border: 1px solid #e8eaf2;
-    border-radius: 14px;
+  .brand-panel h1 {
+    margin: 14px 0 12px;
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1.18;
+    letter-spacing: -0.03em;
+    color: #FFFFFF;
   }
-  .mini-bars span {
-    flex: 1;
-    border-radius: 6px;
+  .brand-panel p.lead {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--sidebar-muted);
   }
-  .form-side {
-    padding: 40px 36px;
+  .feature-stack {
     display: flex;
     flex-direction: column;
+    gap: 12px;
+    margin-top: 24px;
+  }
+  .feature-card {
+    background: var(--primary-soft);
+    border-radius: 14px;
+    padding: 15px 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+  }
+  .feature-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
     justify-content: center;
+    flex-shrink: 0;
   }
-  .mobile-brand { display: none; margin-bottom: 20px; }
-  @media (max-width: 720px) {
-    .form-side { padding: 30px 24px; }
-    .mobile-brand { display: inline-flex; }
+  .feature-icon.accent { background: var(--accent); color: var(--on-accent); }
+  .feature-icon.mint { background: var(--primary-container); color: var(--primary); }
+  .feature-card strong { display: block; font-size: 13.5px; color: #FFFFFF; margin-bottom: 2px; }
+  .feature-card span { display: block; font-size: 12px; line-height: 1.45; color: var(--sidebar-muted); }
+  .brand-foot {
+    padding-top: 18px;
+    border-top: 1px solid rgba(184, 221, 208, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--sidebar-muted);
   }
-  .form-side h1 {
+
+  .form-pane {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 24px;
+  }
+  .login-card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--surface-card);
+    border: 1px solid var(--outline);
+    border-radius: 20px;
+    padding: 32px;
+    box-shadow: 0 8px 30px rgba(6, 78, 59, 0.05);
+  }
+  .mobile-brand { display: none; margin-bottom: 22px; }
+  .mobile-brand .brand-name { color: var(--on-surface); }
+  .mobile-brand .brand-sub { color: var(--muted); }
+  .login-card h2 {
     margin: 0 0 6px;
-    font-size: 22px;
-    font-weight: 700;
+    font-size: 26px;
+    font-weight: 800;
     letter-spacing: -0.025em;
+    color: var(--on-surface);
   }
-  .sub {
+  .login-sub {
     margin: 0 0 24px;
-    font-size: 13px;
-    color: #6b7080;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--muted);
   }
   .alert {
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: #fdecec;
-    border: 1px solid #f5c9c5;
-    color: #b52d23;
+    padding: 11px 13px;
+    border-radius: 12px;
+    background: var(--urgent-soft);
+    border: 1px solid var(--urgent-pill);
+    color: var(--on-urgent-soft);
     font-size: 12.5px;
-    margin-bottom: 16px;
-  }
-  label {
-    display: block;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: #363945;
-    margin-bottom: 6px;
+    font-weight: 600;
+    margin-bottom: 18px;
   }
   .field { margin-bottom: 16px; }
-  .pw-wrap { position: relative; }
+  label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--on-surface);
+    margin-bottom: 6px;
+  }
+  .input-wrap { position: relative; display: flex; align-items: center; }
+  .input-icon {
+    position: absolute;
+    left: 13px;
+    color: var(--muted);
+    display: inline-flex;
+    pointer-events: none;
+  }
   input[type="text"], input[type="password"] {
     width: 100%;
-    padding: 10px 12px;
+    padding: 11px 14px 11px 40px;
     font-size: 13.5px;
     font-family: inherit;
-    color: #17181c;
-    background: #fafbfe;
-    border: 1px solid #e1e4ee;
-    border-radius: 10px;
+    color: var(--on-surface);
+    background: var(--surface);
+    border: 1px solid var(--outline);
+    border-radius: 12px;
     outline: none;
     transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
   }
-  .pw-wrap input { padding-right: 42px; }
+  .pw-input { padding-right: 44px; }
   input:focus {
-    background: #ffffff;
-    border-color: #7c5cfc;
-    box-shadow: 0 0 0 3px rgba(124, 92, 252, 0.14);
+    background: var(--surface-card);
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(6, 78, 59, 0.14);
   }
   .eye-btn {
     position: absolute;
-    right: 8px;
-    top: 50%;
-    transform: translateY(-50%);
+    right: 9px;
     border: 0;
     background: transparent;
-    color: #6b7080;
+    color: var(--muted);
     cursor: pointer;
-    padding: 4px;
-    border-radius: 6px;
+    padding: 5px;
+    border-radius: 8px;
+    display: inline-flex;
   }
-  .eye-btn:hover { color: #17181c; background: #f0f1f6; }
+  .eye-btn:hover { color: var(--on-surface); background: var(--surface-subtle); }
   .submit-btn {
     width: 100%;
-    margin-top: 6px;
-    padding: 11px 16px;
+    height: 44px;
+    margin-top: 8px;
     border: 0;
-    border-radius: 10px;
+    border-radius: 12px;
     font-size: 13.5px;
-    font-weight: 600;
+    font-weight: 700;
     font-family: inherit;
-    color: #ffffff;
-    background: linear-gradient(135deg, #7c5cfc 0%, #6366f1 100%);
-    box-shadow: 0 6px 18px rgba(124, 92, 252, 0.28);
+    color: #FFFFFF;
+    background: var(--primary);
     cursor: pointer;
-    transition: transform 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background-color 140ms ease, transform 120ms ease;
   }
-  .submit-btn:hover { box-shadow: 0 8px 22px rgba(124, 92, 252, 0.36); }
+  .submit-btn:hover { background: var(--primary-soft); }
   .submit-btn:active { transform: translateY(1px); }
-  .hint {
-    margin-top: 18px;
+  .readonly-note {
+    margin-top: 20px;
+    padding: 11px 13px;
+    border-radius: 12px;
+    background: var(--surface-subtle);
     font-size: 12px;
-    color: #7d8292;
-    text-align: center;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    line-height: 1.4;
+  }
+  .readonly-note svg { color: var(--primary); flex-shrink: 0; }
+  .security-foot {
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .security-foot svg { color: var(--primary); flex-shrink: 0; }
+
+  @media (max-width: 900px) {
+    .layout { flex-direction: column; }
+    .brand-panel { display: none; }
+    .mobile-brand { display: inline-flex; }
+    .login-card { padding: 26px 22px; }
   }
 </style>
 </head>
 <body>
-<main class="page">
-  <div class="shell gsap-card">
-    <section class="visual" aria-hidden="true">
+<div class="layout">
+  <aside class="brand-panel" aria-hidden="true">
+    <div class="brand-top">
       <div class="brand">
         <span class="brand-badge">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         </span>
-        <span>SIMRS Analytics</span>
+        <span>
+          <span class="brand-name">SIMRS Analytics</span>
+          <span class="brand-sub">SIMRS Khanza</span>
+        </span>
       </div>
 
       <div>
-        <h2>Kendali mutu dan analitik rumah sakit dalam satu tempat.</h2>
-        <p>Pantau keamanan data MRMIK 2.2, perencanaan logistik farmasi PKPO, keuangan, SDM, dan integrasi klinis secara read-only.</p>
-        <div class="pill-row">
-          <span class="chip">MRMIK 2.2</span>
-          <span class="chip">PKPO</span>
-          <span class="chip">Integrasi</span>
-          <span class="chip">Read-Only</span>
+        <span class="hero-badge">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+          Portal Analitik &amp; Kendali Mutu
+        </span>
+        <h1>Kendali mutu dan analitik rumah sakit dalam satu dasbor.</h1>
+        <p class="lead">Pantau keamanan data, perencanaan logistik farmasi, keuangan, SDM, integrasi klinis, dan rujukan secara read-only langsung dari SIMRS Khanza.</p>
+
+        <div class="feature-stack">
+          <div class="feature-card">
+            <span class="feature-icon accent">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h4"/></svg>
+            </span>
+            <div>
+              <strong>Analitik Terpadu Lintas Modul</strong>
+              <span>Akses indikator farmasi, keuangan, SDM, pemantauan, diabetes, dan rujukan dari satu panel.</span>
+            </div>
+          </div>
+          <div class="feature-card">
+            <span class="feature-icon mint">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18 M7 17v-6 M12 17V7 M17 17v-4 M21 17V4"/></svg>
+            </span>
+            <div>
+              <strong>Akses Baca-Saja (SELECT)</strong>
+              <span>Data ditarik berkala ke Parquet sehingga operasional SIMRS Khanza tetap aman dan ringan.</span>
+            </div>
+          </div>
         </div>
       </div>
+    </div>
 
-      <div class="mini-bars">
-        <span style="height:34%;background:#e4e6f0"></span>
-        <span style="height:56%;background:#e4e6f0"></span>
-        <span style="height:88%;background:#a78bfa"></span>
-        <span style="height:62%;background:#5cc8ee"></span>
-        <span style="height:74%;background:#f5c147"></span>
-        <span style="height:94%;background:#58d19e"></span>
-        <span style="height:48%;background:#e4e6f0"></span>
-      </div>
-    </section>
+    <div class="brand-foot">
+      <span>SIMRS Analytics</span>
+      <span>Sumber data &middot; SIMRS Khanza</span>
+    </div>
+  </aside>
 
-    <section class="form-side">
+  <main class="form-pane">
+    <div class="login-card gsap-card">
       <div class="brand mobile-brand">
         <span class="brand-badge">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         </span>
-        <span>SIMRS Analytics</span>
+        <span>
+          <span class="brand-name">SIMRS Analytics</span>
+          <span class="brand-sub">SIMRS Khanza</span>
+        </span>
       </div>
 
-      <h1>Selamat datang</h1>
-      <p class="sub">Masuk menggunakan ID User dan password SIMRS Khanza Anda.</p>
+      <h2>Masuk</h2>
+      <p class="login-sub">Gunakan ID User dan password SIMRS Khanza Anda untuk mengakses dasbor analitik.</p>
 
       {% if error %}
       <div class="alert" role="alert">{{ error }}</div>
@@ -264,36 +368,59 @@
         <input type="hidden" name="next" value="{{ next_url }}">
         <div class="field">
           <label for="username">ID User Khanza</label>
-          <input id="username" name="username" type="text" value="{{ username }}" placeholder="Masukkan ID user" required autofocus autocomplete="username">
+          <div class="input-wrap">
+            <span class="input-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+            </span>
+            <input id="username" name="username" type="text" value="{{ username }}" placeholder="Masukkan ID user" required autofocus autocomplete="username">
+          </div>
         </div>
         <div class="field">
           <label for="password">Password</label>
-          <div class="pw-wrap">
-            <input id="password" name="password" type="password" placeholder="Masukkan password" required autocomplete="current-password">
-            <button type="button" class="eye-btn" aria-label="Tampilkan password" onclick="togglePw()">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+          <div class="input-wrap">
+            <span class="input-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            </span>
+            <input id="password" class="pw-input" name="password" type="password" placeholder="Masukkan password" required autocomplete="current-password">
+            <button type="button" class="eye-btn" id="pw-toggle" aria-label="Tampilkan password" aria-pressed="false" onclick="togglePw()">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
           </div>
         </div>
-        <button type="submit" class="submit-btn">Masuk</button>
+        <button type="submit" class="submit-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4 M10 17l5-5-5-5 M15 12H3"/></svg>
+          <span>Masuk ke Dasbor</span>
+        </button>
       </form>
 
-      <div class="hint">Akses database Khanza bersifat baca-saja (SELECT).</div>
-    </section>
-  </div>
-</main>
+      <div class="readonly-note">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4 M12 16h.01"/></svg>
+        <span>Akses database Khanza bersifat baca-saja (<code style="font-family:var(--font-mono)">SELECT</code>).</span>
+      </div>
+      <div class="security-foot">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+        <span>Sesi terverifikasi langsung ke tabel user SIMRS Khanza.</span>
+      </div>
+    </div>
+  </main>
+</div>
 
 <script>
 function togglePw() {
   const el = document.getElementById("password");
-  el.type = el.type === "password" ? "text" : "password";
+  const btn = document.getElementById("pw-toggle");
+  const show = el.type === "password";
+  el.type = show ? "text" : "password";
+  if (btn) {
+    btn.setAttribute("aria-label", show ? "Sembunyikan password" : "Tampilkan password");
+    btn.setAttribute("aria-pressed", String(show));
+  }
 }
 window.addEventListener("load", () => {
   if (typeof gsap === "undefined") return;
   const mm = gsap.matchMedia();
   mm.add("(prefers-reduced-motion: no-preference)", () => {
-    gsap.from(".gsap-card", { y: 14, scale: 0.985, autoAlpha: 0, duration: 0.42, ease: "power2.out", clearProps: "transform,visibility" });
-    gsap.from(".mini-bars span", { scaleY: 0, transformOrigin: "bottom", duration: 0.5, stagger: 0.05, delay: 0.12, ease: "power2.out", clearProps: "transform" });
+    gsap.from(".gsap-card", { y: 12, autoAlpha: 0, duration: 0.36, ease: "power2.out", clearProps: "transform,visibility" });
   });
 });
 </script>

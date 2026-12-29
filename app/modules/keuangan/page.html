@@ -59,7 +59,7 @@
 {% else %}
 
 {% if etl_errors %}
-<div class="panel panel-body mb-3" style="border-color:#d8b065;background:#fffaf0;font-size:12.5px">
+<div class="panel panel-body mb-3" style="border-color:var(--accent);background:var(--accent-soft);font-size:12.5px">
   <strong class="txt-warn">Pembaruan data gagal untuk</strong>
   {% for e in etl_errors %}<span class="mono ms-2">{{ {"rvp_klaim_bpjs":"klaim BPJS", "pengajuan_biaya":"pengajuan biaya"}.get(e.table, e.table|replace("_"," ")) }}</span>{% if not loop.last %},{% endif %}{% endfor %}
   <span class="muted ms-2">Periksa kembali setelah pembaruan berikutnya.</span>

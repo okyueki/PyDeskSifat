@@ -7,7 +7,11 @@ from app.core.config import DATA
 from app.core.etl import read_etl_errors
 from app.core.parquet import cache_key, read_opsional
 from app.core.web import templates
-from app.modules.rujukan.service import analisa_kepatuhan_kontrol, analisa_rujukan
+from app.modules.rujukan.service import (
+    analisa_kepatuhan_kontrol,
+    analisa_petugas_sep,
+    analisa_rujukan,
+)
 
 TITLE = "SEP & rujukan"
 MODULE_META = {
@@ -22,13 +26,13 @@ MODULE_META = {
 }
 router = APIRouter()
 
-TAB_VALID = ("keluar", "masuk", "kontrol")
+TAB_VALID = ("keluar", "masuk", "kontrol", "petugas")
 _CACHE = {"key": None, "data": None}
 
 
 def _muat_data():
     base = DATA / "rujukan"
-    names = ("sep", "rujukan_keluar", "surat_kontrol")
+    names = ("sep", "rujukan_keluar", "surat_kontrol", "sep_audit")
     key = cache_key(base, names)
     if _CACHE["key"] == key and _CACHE["data"] is not None:
         return _CACHE["data"]
@@ -39,6 +43,7 @@ def _muat_data():
         "sep": read_opsional(sep_path),
         "rujukan_keluar": read_opsional(base / "rujukan_keluar.parquet"),
         "surat_kontrol": read_opsional(base / "surat_kontrol.parquet"),
+        "sep_audit": read_opsional(base / "sep_audit.parquet"),
         "etl_errors": read_etl_errors(base),
         "diperbarui": diperbarui,
     }
@@ -73,7 +78,8 @@ def _bangun_konteks(
     d = _muat_data()
     hasil = analisa_rujukan(d["sep"], d["rujukan_keluar"], dari, sampai, filter_kategori=kat)
     kontrol = analisa_kepatuhan_kontrol(d["surat_kontrol"], d["sep"], dari, sampai)
-    ctx.update(**hasil, **kontrol, etl_errors=d["etl_errors"], diperbarui=d["diperbarui"])
+    petugas = analisa_petugas_sep(d["sep"], d["sep_audit"], dari, sampai)
+    ctx.update(**hasil, **kontrol, **petugas, etl_errors=d["etl_errors"], diperbarui=d["diperbarui"])
     return ctx
 
 
@@ -110,6 +116,11 @@ def export_csv(
         for row in ctx.get("kontrol_poli_rows", []):
             w.writerow([row["poli"], row["total"], row["balik"], row["tidak_balik"], row["persen_balik"]])
         nama = f"kepatuhan_kontrol_{ctx['dari']}_{ctx['sampai']}.csv"
+    elif tab == "petugas":
+        w.writerow(["Petugas", "Cetak SEP", "Edit SEP", "Hapus SEP", "Total Aksi", "% Edit+Hapus"])
+        for row in ctx.get("petugas_rows", []):
+            w.writerow([row["user"], row["cetak"], row["edit"], row["hapus"], row["total_aksi"], row["rasio_ubah_pct"]])
+        nama = f"audit_petugas_sep_{ctx['dari']}_{ctx['sampai']}.csv"
     else:
         w.writerow(["Kode ICD-10", "Diagnosis Rujukan", "Faskes Tujuan", "Kategori", "Jumlah"])
         for row in ctx.get("aliran_rows", []):

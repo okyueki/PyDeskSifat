@@ -1,0 +1,47 @@
+<div id="module-modal" class="mm-backdrop" role="dialog" aria-modal="true" aria-labelledby="mm-title" hidden>
+  <div class="mm-dialog">
+    <div class="mm-head">
+      <div class="mm-head-brand">
+        <span class="mm-head-icon" aria-hidden="true">{{ module_icon("grid", 19) }}</span>
+        <div>
+          <h2 id="mm-title" class="mm-title">Menu Modul</h2>
+          <p class="mm-sub">Akses cepat seluruh modul analitik SIMRS Khanza.</p>
+        </div>
+      </div>
+      <button type="button" class="mm-close" data-close-module-modal aria-label="Tutup Menu Modul">
+        {{ module_icon("close", 18) }}
+      </button>
+    </div>
+
+    <div class="mm-search-bar">
+      <label class="mm-search-wrap" aria-label="Cari modul">
+        <span class="mm-search-icon" aria-hidden="true">{{ module_icon("search", 16) }}</span>
+        <input type="search" id="mm-search-input" class="mm-search-input" placeholder="Cari modul..." autocomplete="off">
+      </label>
+      <span class="mm-count" id="mm-count">{{ menu|length }} Modul</span>
+    </div>
+
+    <div class="mm-body">
+      <div class="mm-grid" id="mm-grid">
+        <a href="/" class="mm-card" data-mm-text="beranda ringkasan utama home">
+          <span class="mm-card-icon mm-tone-primary">{{ module_icon("home", 20) }}</span>
+          <span class="mm-card-title">Beranda</span>
+          <span class="mm-card-desc">Ringkasan ketersediaan data seluruh modul.</span>
+        </a>
+        {% for m in menu %}
+        <a href="{{ m.url }}" class="mm-card" data-mm-module="1" data-mm-text="{{ (m.title ~ ' ' ~ m.name ~ ' ' ~ (m.ringkasan|default('', true)))|lower }}">
+          <span class="mm-card-icon mm-tone-{{ 'primary' if loop.index0 % 4 == 0 else ('teal' if loop.index0 % 4 == 1 else ('blue' if loop.index0 % 4 == 2 else 'amber')) }}">
+            {{ module_icon(m.name, 20) }}
+          </span>
+          <span class="mm-card-title">{{ m.title }}</span>
+          <span class="mm-card-desc">{{ m.ringkasan }}</span>
+        </a>
+        {% endfor %}
+      </div>
+      <div id="mm-empty" class="mm-empty" hidden>
+        <strong>Modul tidak ditemukan</strong>
+        <span>Coba kata kunci lain untuk mencari modul analitik.</span>
+      </div>
+    </div>
+  </div>
+</div>
