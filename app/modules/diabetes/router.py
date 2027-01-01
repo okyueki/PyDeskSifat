@@ -1,12 +1,11 @@
 import csv
 import io
 from datetime import date, timedelta
-from fastapi import APIRouter, Request
+from fastapi import APIRouter
 from fastapi.responses import Response
 from app.core.config import DATA
 from app.core.etl import read_etl_errors
 from app.core.parquet import cache_key, read_opsional
-from app.core.web import templates
 from app.modules.diabetes import config as cfg
 from app.modules.diabetes.ml import analisa_ml_diabetes
 from app.modules.diabetes.service import analisa_diabetes
@@ -117,20 +116,6 @@ def _bangun_konteks(
             _ML_CACHE["key"] = ml_key
         ctx["ml"] = _ML_CACHE["result"]
     return ctx
-
-
-@router.get("/")
-def page(
-    request: Request,
-    dari: date | None = None,
-    sampai: date | None = None,
-    tab: str = "triage",
-    bangsal: str = "",
-    flag: str = "",
-    status: str = "semua",
-):
-    ctx = _bangun_konteks(dari, sampai, tab, bangsal, flag, status)
-    return templates.TemplateResponse(request, "modules/diabetes/page.html", ctx)
 
 
 @router.get("/export/csv")

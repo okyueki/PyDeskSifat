@@ -1,12 +1,11 @@
 import csv
 import io
 from datetime import date, timedelta
-from fastapi import APIRouter, Request
+from fastapi import APIRouter
 from fastapi.responses import Response
 from app.core.config import DATA
 from app.core.etl import read_etl_errors
 from app.core.parquet import cache_key, read_opsional
-from app.core.web import templates
 from app.modules.integrasi.router import muat_analisa_integrasi
 from app.modules.keuangan.service import ringkas_anggaran, ringkas_jurnal, ringkas_rvp
 
@@ -103,18 +102,6 @@ def _bangun_konteks(dari: date | None, sampai: date | None, tab: str = "poli"):
         diperbarui=diperbarui,
     )
     return ctx
-
-
-@router.get("/")
-def page(request: Request, dari: date | None = None, sampai: date | None = None, tab: str = "poli"):
-    ctx = _bangun_konteks(dari, sampai, tab)
-    return templates.TemplateResponse(request, "modules/keuangan/page.html", ctx)
-
-
-@router.get("/export/laporan")
-def export_laporan(request: Request, dari: date | None = None, sampai: date | None = None):
-    ctx = _bangun_konteks(dari, sampai, "poli")
-    return templates.TemplateResponse(request, "modules/keuangan/laporan.html", ctx)
 
 
 @router.get("/export/csv")

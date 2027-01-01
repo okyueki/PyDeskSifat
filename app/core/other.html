@@ -1,9 +1,0 @@
-<details class="rx-other">
-  <summary title="Ganti modul">
-    {{ module_icon(module, 18) }}<span class="rx-other-text"><small>Ganti modul</small>{{ nama_modul }}</span>
-  </summary>
-  <a href="/">{{ module_icon("home", 17) }} <span>Beranda</span></a>
-  {% for m in menu if m.name != module %}
-  <a href="{{ m.url }}">{{ module_icon(m.name, 17) }} <span>{{ m.title }}</span></a>
-  {% endfor %}
-</details>

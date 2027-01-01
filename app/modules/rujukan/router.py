@@ -1,12 +1,11 @@
 import csv
 import io
 from datetime import date, timedelta
-from fastapi import APIRouter, Request
+from fastapi import APIRouter
 from fastapi.responses import Response
 from app.core.config import DATA
 from app.core.etl import read_etl_errors
 from app.core.parquet import cache_key, read_opsional
-from app.core.web import templates
 from app.modules.rujukan.service import (
     analisa_kepatuhan_kontrol,
     analisa_petugas_sep,
@@ -81,18 +80,6 @@ def _bangun_konteks(
     petugas = analisa_petugas_sep(d["sep"], d["sep_audit"], dari, sampai)
     ctx.update(**hasil, **kontrol, **petugas, etl_errors=d["etl_errors"], diperbarui=d["diperbarui"])
     return ctx
-
-
-@router.get("/")
-def page(
-    request: Request,
-    dari: date | None = None,
-    sampai: date | None = None,
-    tab: str = "keluar",
-    kat: str = "",
-):
-    ctx = _bangun_konteks(dari, sampai, tab, kat)
-    return templates.TemplateResponse(request, "modules/rujukan/page.html", ctx)
 
 
 @router.get("/export/csv")

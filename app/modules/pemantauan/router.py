@@ -4,12 +4,11 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from urllib.parse import urlencode
 import polars as pl
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Form
 from fastapi.responses import RedirectResponse, Response
 from app.core.config import DATA
 from app.core.etl import read_etl_errors
 from app.core.parquet import cache_key, read_opsional
-from app.core.web import templates
 from app.modules.pemantauan.audit import (
     audit_non_pegawai,
     audit_sod,
@@ -253,21 +252,6 @@ def _bangun_konteks(
     return ctx
 
 
-@router.get("/")
-def page(
-    request: Request,
-    dari: date | None = None,
-    sampai: date | None = None,
-    kategori: str = "tidak_tertib",
-    cari: str = "",
-    petugas: str = "",
-    tab: str = "ringkasan",
-    hal: int = 1,
-):
-    ctx = _bangun_konteks(dari, sampai, kategori, cari, petugas, tab, hal)
-    return templates.TemplateResponse(request, "modules/pemantauan/page.html", ctx)
-
-
 @router.get("/export/csv")
 def export_csv(
     dari: date | None = None,
@@ -300,18 +284,6 @@ def export_csv(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{nama_file}"'},
     )
-
-
-@router.get("/export/laporan")
-def export_laporan(
-    request: Request,
-    dari: date | None = None,
-    sampai: date | None = None,
-    kategori: str = "tidak_tertib",
-    cari: str = "",
-):
-    ctx = _bangun_konteks(dari, sampai, kategori, cari)
-    return templates.TemplateResponse(request, "modules/pemantauan/laporan.html", ctx)
 
 
 def _redirect_kembali(dari: str, sampai: str, kategori: str, cari: str, tab: str = "perbaikan"):

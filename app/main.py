@@ -5,12 +5,16 @@ import logging
 import os
 import secrets
 import time
-from urllib.parse import quote
-from fastapi import FastAPI, Form, Request
-from fastapi.responses import RedirectResponse
-from app.core.config import DATA, load
+from pathlib import Path
+from fastapi import FastAPI, Request
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from app.api import api_router
+from app.core.config import load
 from app.core.etl import connect
-from app.core.web import templates
+
+_UI_DIST = Path("app/static/ui")
 
 _AUTH_SQL = (
     "SELECT 1 ok FROM user "
@@ -94,78 +98,35 @@ def cek_token(token: str, now: int | None = None, secret: bytes = _SECRET) -> st
         return None
 
 
-def _safe_next(url: str) -> str:
-    return url if url.startswith("/") and not url.startswith("//") else "/"
-
-
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+
+def _is_protected_backend_path(path: str) -> bool:
+    return (
+        path.startswith("/api/")
+        or "/export/" in path
+        or path.startswith("/farmasi/draft")
+        or path.startswith("/farmasi/perencanaan")
+        or path.startswith("/integrasi/keputusan")
+        or path.startswith("/pemantauan/tindak-lanjut")
+    )
 
 
 @app.middleware("http")
 async def session_guard(request: Request, call_next):
     path = request.url.path
-    if path in ("/login", "/logout"):
+    if path in ("/api/login", "/api/logout"):
         return await call_next(request)
     user = cek_token(request.cookies.get(_COOKIE_NAME, ""))
-    if not user:
-        nxt = quote(path + (f"?{request.url.query}" if request.url.query else ""), safe="/?=&")
-        return RedirectResponse(f"/login?next={nxt}", status_code=303)
-    request.state.user = user
-    return await call_next(request)
-
-
-@app.get("/login")
-def login_page(request: Request, next: str = "/"):
-    if cek_token(request.cookies.get(_COOKIE_NAME, "")):
-        return RedirectResponse(_safe_next(next), status_code=303)
-    return templates.TemplateResponse(request, "core/login.html", {"error": "", "username": "", "next_url": _safe_next(next)})
-
-
-@app.post("/login")
-def login_submit(request: Request, username: str = Form(""), password: str = Form(""), next: str = Form("/")):
-    nxt = _safe_next(next)
-    user_clean = username.strip()
-    kunci = (request.client.host if request.client else "unknown", user_clean.lower())
-    if cek_terkunci(kunci):
-        return templates.TemplateResponse(
-            request, "core/login.html",
-            {"error": "Terlalu banyak percobaan gagal. Tunggu 1 menit lalu coba lagi.", "username": user_clean, "next_url": nxt},
-            status_code=429,
-        )
-    try:
-        valid = cek_user_khanza(user_clean, password)
-    except Exception as exc:
-        logging.warning("Gagal memverifikasi login ke database Khanza: %s", exc)
-        return templates.TemplateResponse(
-            request, "core/login.html",
-            {"error": "Database Khanza sedang tidak terjangkau. Coba lagi sebentar.", "username": user_clean, "next_url": nxt},
-            status_code=503,
-        )
-    if not valid:
-        catat_gagal_login(kunci)
-        return templates.TemplateResponse(
-            request, "core/login.html",
-            {"error": "ID User atau password Khanza salah.", "username": user_clean, "next_url": nxt},
-            status_code=401,
-        )
-    reset_gagal_login(kunci)
-    resp = RedirectResponse(nxt, status_code=303)
-    resp.set_cookie(
-        _COOKIE_NAME,
-        buat_token(user_clean),
-        httponly=True,
-        samesite="lax",
-        secure=_COOKIE_SECURE,
-        max_age=_SESSION_TTL,
-    )
-    return resp
-
-
-@app.post("/logout")
-def logout():
-    resp = RedirectResponse("/login", status_code=303)
-    resp.delete_cookie(_COOKIE_NAME)
-    return resp
+    if user:
+        request.state.user = user
+    elif _is_protected_backend_path(path):
+        return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    response = await call_next(request)
+    if path.startswith("/assets/"):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return response
 
 
 menu = []
@@ -175,7 +136,7 @@ for name, mod in load("router"):
     menu.append({
         "name": name,
         "data_dir": meta.get("data_dir", name),
-        "url": f"/{name}/",
+        "url": f"/{name}",
         "title": mod.TITLE,
         "kode": meta.get("kode", name.upper()),
         "ringkasan": meta.get("ringkasan", f"Modul analisa {mod.TITLE}."),
@@ -183,14 +144,24 @@ for name, mod in load("router"):
     })
 _urutan_menu = {"integrasi": 0, "farmasi": 1, "keuangan": 2, "sdm": 3, "pemantauan": 4}
 menu.sort(key=lambda item: _urutan_menu.get(item["name"], len(_urutan_menu)))
-templates.env.globals["menu"] = menu
+
+app.include_router(api_router)
+
+if (_UI_DIST / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=str(_UI_DIST / "assets")), name="ui-assets")
 
 
-@app.get("/")
-def home(request: Request):
-    kartu = []
-    for m in menu:
-        folder = DATA / m["data_dir"]
-        siap = folder.exists() and any(folder.glob("*.parquet"))
-        kartu.append({**m, "siap": siap})
-    return templates.TemplateResponse(request, "core/home.html", {"menu": kartu})
+@app.get("/{full_path:path}")
+def spa_fallback(full_path: str = ""):
+    if full_path.startswith("api/"):
+        return JSONResponse({"detail": "Not found"}, status_code=404)
+    index_file = _UI_DIST / "index.html"
+    if not index_file.is_file():
+        return JSONResponse(
+            {"detail": "Build React belum tersedia. Jalankan npm run build di folder frontend/."},
+            status_code=503,
+        )
+    candidate = (_UI_DIST / full_path).resolve()
+    if full_path and candidate.is_file() and _UI_DIST.resolve() in candidate.parents:
+        return FileResponse(str(candidate))
+    return FileResponse(str(index_file), headers={"Cache-Control": "no-cache"})

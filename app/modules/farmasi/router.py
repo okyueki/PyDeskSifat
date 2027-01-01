@@ -1,17 +1,12 @@
 import csv
 import io
-import logging
-from fastapi.encoders import jsonable_encoder
 from datetime import date
-from fastapi import APIRouter, Request
+from fastapi import APIRouter
 from fastapi.responses import Response
 from app.core.config import DATA
 from app.core.etl import read_etl_errors
 from app.core.parquet import cache_key, read_opsional
-from app.core.web import templates
 from . import pengadaan, kartu
-from .defecta import daftar
-from .visual import ikhtisar
 from app.modules.farmasi.service import (
     analisa_abc_moving,
     analisa_farmasi,
@@ -110,124 +105,6 @@ def _analisa(d, ed_hari, dead_hari):
         hasil["dead_stock"] = []
         hasil["kpi"].update(jml_dead=None, nilai_dead=None)
     return hasil
-
-
-@router.get("/")
-def page(
-    request: Request,
-    tab: str = "ringkasan",
-    ed_hari: int = 90,
-    dead_hari: int = 90,
-    halaman: int = 1,
-    mode: str = "ikhtisar",
-    depo: str = "",
-    kanal: str = "jual",
-    letak: str = "",
-    cari: str = "",
-    obat: str = "",
-    dari: str = "",
-    sampai: str = "",
-    periode: str = "",
-    sumber_keluar: str = "gabungan",
-):
-    if tab not in TAB_VALID:
-        tab = "ringkasan"
-    ed_hari, dead_hari = _batas_hari(ed_hari, dead_hari)
-    stok_path = DATA / "farmasi" / "stok.parquet"
-    ctx = dict(tab=tab, ed_hari=ed_hari, dead_hari=dead_hari, siap=stok_path.exists(),
-               pengadaan=tab in PENGADAAN)
-    if tab in PENGADAAN:
-        folder = DATA / "farmasi" / "perencanaan"
-        groups, legacy = pengadaan.history()
-        plan = None
-        if tab == "perencanaan":
-            try:
-                plan = jsonable_encoder(daftar(folder, depo, kanal, user=getattr(request.state, 'user', None)))
-            except Exception:
-                logging.exception("Snapshot Defecta tidak dapat dibuka")
-                plan = {"warnings": ["Sumber atau pilihan depo tidak valid. Periksa pembaruan farmasi."],
-                        "rows": [], "scope": [], "locations": {}, "updated": ""}
-        ctx.update(plan=plan, groups=groups, legacy=legacy)
-    if stok_path.exists():
-        d = _muat_data()
-        hasil = _analisa(d, ed_hari, dead_hari)
-        ctx.update(
-            **hasil,
-            depo_rows=ringkas_stok_depo(d["stok_depo"]),
-            abc_rows=analisa_abc_moving(d["pakai_rows"]),
-            narko_rows=filter_narkotika(d["golongan_obat"]),
-            etl_errors=d["etl_errors"],
-            diperbarui=d["diperbarui"],
-        )
-        if tab == "kartu":
-            ctx["kartu"] = kartu.baca(stok_path.with_name("kartu_stok.parquet"), d, obat, depo, dari, sampai)
-        if tab == "depo":
-            ctx.update(inventori=lihat_depo(d, depo, letak, cari), depo=depo, letak=letak, cari=cari)
-        if tab == "hpp":
-            ctx["hpp"] = analisa_hpp(d["hpp_stok_bulan"], d["hpp_pembelian"], periode=periode, cari=cari)
-            ctx["hpp_tersedia"] = d["hpp_tersedia"]
-            ctx["cari"] = cari
-            ctx["periode"] = ctx["hpp"]["periode"]
-        if tab == "stagnant":
-            ctx["stagnant"] = analisa_stagnant(
-                d["stok_depo"], d["kartu_stok"], sumber_keluar=sumber_keluar, depo=depo, cari=cari
-            )
-            ctx["kartu_tersedia"] = d["kartu_tersedia"]
-            ctx["depo"] = depo
-            ctx["cari"] = cari
-            ctx["sumber_keluar"] = ctx["stagnant"]["sumber_keluar"]
-        if tab == "ringkasan" and halaman <= 1 and mode != "tabel":
-            ctx["visual"] = ikhtisar(d["stok"], d["pakai_rows"])
-        ctx["ekspor_terganggu"] = tab in PENGADAAN or _ekspor_terganggu(tab, d)
-    else:
-        ctx.update(
-            kpi={"jml_darurat": 0, "jml_kosong": 0, "jml_anomali": 0, "jml_fefo": 0, "jml_lewat_ed": 0, "jml_ed_hari_ini": 0, "nilai_ed_kritis": 0, "ketepatan_rs": None, "total_hilang": 0, "total_lebih": 0, "jml_dead": 0, "nilai_dead": 0, "nilai_aset": 0},
-            darurat=[], fefo=[], supplier_rows=[], opname_list=[], dead_stock=[],
-            depo_rows=[], abc_rows=[], narko_rows=[], etl_errors=[], diperbarui=date.today(),
-            ekspor_terganggu=False,
-        )
-    if ctx["siap"] and tab not in PENGADAAN:
-        sumber = {
-            "ringkasan": "darurat", "fefo": "fefo", "supplier": "supplier_rows",
-            "opname": "opname_list", "deadstock": "dead_stock", "depo": "depo_rows",
-            "abc": "abc_rows", "narkotika": "narko_rows",
-        }
-        if tab == "kartu":
-            rows = ctx["kartu"]["rows"]
-        elif tab == "depo":
-            rows = ctx["inventori"]["obat"]
-        elif tab == "hpp":
-            rows = ctx["hpp"]["rows"]
-        elif tab == "stagnant":
-            rows = ctx["stagnant"]["rows"]
-        else:
-            rows = ctx[sumber[tab]]
-        ukuran = 50 if tab in ("hpp", "stagnant") else 25
-        jumlah = max(1, (len(rows) + ukuran - 1) // ukuran)
-        halaman = max(1, min(halaman, jumlah))
-        awal = (halaman - 1) * ukuran
-        ctx.update(baris=rows[awal:awal + ukuran], total=len(rows), awal=awal,
-                   halaman=halaman, jumlah_halaman=jumlah)
-    return templates.TemplateResponse(request, "modules/farmasi/page.html", ctx)
-
-
-@router.get("/export/laporan")
-def export_laporan(request: Request, ed_hari: int = 90, dead_hari: int = 90):
-    ed_hari, dead_hari = _batas_hari(ed_hari, dead_hari)
-    stok_path = DATA / "farmasi" / "stok.parquet"
-    ctx = {"ed_hari": ed_hari, "dead_hari": dead_hari, "siap": stok_path.exists(), "dicetak": date.today()}
-    if ctx["siap"]:
-        d = _muat_data()
-        hasil = _analisa(d, ed_hari, dead_hari)
-        ctx.update(
-            **hasil,
-            depo_rows=ringkas_stok_depo(d["stok_depo"]),
-            abc_rows=analisa_abc_moving(d["pakai_rows"]),
-            narko_rows=filter_narkotika(d["golongan_obat"]),
-            etl_errors=d["etl_errors"],
-            diperbarui=d["diperbarui"],
-        )
-    return templates.TemplateResponse(request, "modules/farmasi/laporan.html", ctx)
 
 
 def _csv_safe(val):

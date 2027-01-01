@@ -4,12 +4,11 @@ from collections import Counter
 from datetime import date, timedelta
 from urllib.parse import urlencode
 import polars as pl
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Form
 from fastapi.responses import RedirectResponse, Response
 from app.core.config import DATA
 from app.core.etl import read_etl_errors
 from app.core.parquet import cache_key, read_opsional
-from app.core.web import templates
 from app.modules.integrasi.keputusan import (
     DIMENSI_VALID,
     daftar_keputusan,
@@ -159,7 +158,11 @@ def _bangun_konteks(dari: date | None, sampai: date | None, tab: str = "ringkasa
         return ctx
 
     hasil, d = muat_analisa_integrasi(dari, sampai)
-    sinyal_penuh = gabung_sinyal_lintas_modul(hasil["sinyal"], _sinyal_lintas_modul(dari, sampai))
+    sinyal_penuh = (
+        gabung_sinyal_lintas_modul(hasil["sinyal"], _sinyal_lintas_modul(dari, sampai))
+        if tab == "ringkasan"
+        else hasil["sinyal"]
+    )
     keputusan = daftar_keputusan(_db_keputusan())
     ctx.update(
         **{**hasil, "sinyal": sinyal_penuh},
@@ -169,20 +172,6 @@ def _bangun_konteks(dari: date | None, sampai: date | None, tab: str = "ringkasa
         dicetak=date.today(),
     )
     return ctx
-
-
-@router.get("/")
-def page(request: Request, dari: date | None = None, sampai: date | None = None, tab: str = "ringkasan"):
-    # Pertahankan tautan lama saat rincian dipusatkan di modul pemilik.
-    if tab in ("keuangan", "sdm"):
-        params = {"tab": "poli" if tab == "keuangan" else "dokter"}
-        if dari:
-            params["dari"] = dari
-        if sampai:
-            params["sampai"] = sampai
-        return RedirectResponse(f"/{tab}/?{urlencode(params)}", status_code=302)
-    ctx = _bangun_konteks(dari, sampai, tab)
-    return templates.TemplateResponse(request, "modules/integrasi/page.html", ctx)
 
 
 @router.get("/export/csv")
@@ -203,12 +192,6 @@ def export_csv(dari: date | None = None, sampai: date | None = None):
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{nama}"'},
     )
-
-
-@router.get("/export/laporan")
-def export_laporan(request: Request, dari: date | None = None, sampai: date | None = None):
-    ctx = _bangun_konteks(dari, sampai, "ringkasan")
-    return templates.TemplateResponse(request, "modules/integrasi/laporan.html", ctx)
 
 
 def _redirect(dari: str, sampai: str):
